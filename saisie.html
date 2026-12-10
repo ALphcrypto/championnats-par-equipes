@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saisie des résultats — Championnats par équipes</title>
+  <script>
+  // google.script.run → POST https://script.google.com/macros/s/AKfycbwWOgbToxFkCXC7RzLW2PcpXbcIqx6iKJl-AAVjyvb6ODzKXkhEnluYk7I8JHl-LLtQRw/exec  (corps texte : pas de requête préalable CORS)
+  window.google = { script: { run: (function () {
+    var API = "https://script.google.com/macros/s/AKfycbwWOgbToxFkCXC7RzLW2PcpXbcIqx6iKJl-AAVjyvb6ODzKXkhEnluYk7I8JHl-LLtQRw/exec";
+    function runner(ok, ko) {
+      return new Proxy({}, { get: function (_, nom) {
+        if (nom === 'withSuccessHandler') return function (f) { return runner(f, ko); };
+        if (nom === 'withFailureHandler') return function (f) { return runner(ok, f); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(API, { method: 'POST', body: JSON.stringify({ fn: nom, args: args }) })
+            .then(function (r) { if (!r.ok) throw new Error('Serveur indisponible (' + r.status + '). Réessayez.'); return r.json(); })
+            .then(function (x) { if (x.erreur) { ko && ko(new Error(x.erreur)); } else { ok && ok(x.resultat); } })
+            .catch(function (e) { ko && ko(e instanceof Error && e.message ? e : new Error('Connexion impossible. Vérifiez le réseau et réessayez.')); });
+        };
+      } });
+    }
+    return runner(null, null);
+  })() } };
+  </script>
+  <style>
+  :root {
+    --vert: #1b5e20; --vert-clair: #e8f2e9; --rouge: #c62828; --ambre: #b26a00;
+    --texte: #1d2321; --gris: #5f6b66; --ligne: #dfe5e2; --fond: #f5f7f6; --carte: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--texte); background: var(--fond); font-size: 15px; }
+  header.bandeau { background: var(--vert); color: #fff; padding: 14px 16px 12px; }
+  header.bandeau h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: .2px; }
+  header.bandeau p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px; }
+  .puces { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .puces button { flex: none; border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .puces button.actif { background: var(--vert); border-color: var(--vert); color: #fff; }
+  .barre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+  select, input[type=text], input[type=password] { font: inherit; padding: 8px 10px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; color: var(--texte); }
+  .discret { color: var(--gris); font-size: 13px; }
+  .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  h2 { font-size: 15px; margin: 18px 0 8px; color: var(--vert); text-transform: uppercase; letter-spacing: .6px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 7px; }
+  .badge.en_cours { background: #fdecea; color: var(--rouge); }
+  .badge.en_cours::before { content: "● "; animation: pulse 1.6s infinite; }
+  .badge.terminee { background: var(--vert-clair); color: var(--vert); }
+  .badge.programmee, .badge.reportee { background: #eef0ef; color: var(--gris); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .duel { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; margin: 8px 0 4px; font-size: 16px; }
+  .duel .score { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; min-width: 2.5ch; }
+  .duel .gagne { font-weight: 700; }
+  .infos { font-size: 13px; color: var(--gris); }
+  details summary { cursor: pointer; font-size: 13px; color: var(--vert); margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 5px; text-align: center; border-bottom: 1px solid var(--ligne); font-size: 14px; }
+  th { font-size: 12px; color: var(--gris); font-weight: 600; }
+  td.equipe, th.equipe { text-align: left; }
+  tr.qualifie td.equipe { font-weight: 700; color: var(--vert); }
+  tr.qualifie td:first-child { box-shadow: inset 3px 0 var(--vert); }
+  .matchs td { font-size: 13px; }
+  .matchs td.code { color: var(--gris); width: 2.6em; }
+  .matchs td.j { text-align: left; }
+  .matchs td.j.gagne { font-weight: 700; }
+  .vide { color: var(--gris); text-align: center; padding: 18px; }
+  .erreur { background: #fdecea; color: var(--rouge); border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .ok { background: var(--vert-clair); color: var(--vert); border-radius: 8px; padding: 10px; margin: 8px 0; }
+  .btn { font: inherit; border: 0; border-radius: 8px; padding: 10px 14px; background: var(--vert); color: #fff; cursor: pointer; font-weight: 600; }
+  .btn.secondaire { background: #eef0ef; color: var(--texte); }
+  .btn.danger { background: #fdecea; color: var(--rouge); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .grille2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (min-width: 760px) { .poules { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } }
+</style>
+
+  <style>
+    .match { border-top: 1px solid var(--ligne); padding: 12px 0; }
+    .match:first-of-type { border-top: 0; }
+    .match h3 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; }
+    .match h3 .etat { font-weight: 500; font-size: 12px; color: var(--vert); }
+    .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+    .choix button { font: inherit; padding: 10px 6px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; cursor: pointer; }
+    .choix button.actif { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 700; }
+    .ligne { display: flex; gap: 6px; margin: 6px 0; }
+    .ligne > * { flex: 1; min-width: 0; }
+    label.mini { font-size: 12px; color: var(--gris); display: block; margin: 6px 0 2px; }
+    .tableauScore { position: sticky; top: 0; z-index: 2; background: var(--vert); color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="bandeau">
+    <h1>Saisie des résultats</h1>
+    <p id="sousTitre">Championnats du Maroc par équipes</p>
+  </header>
+  <div id="score"></div>
+  <main id="app"><p class="vide">Chargement…</p></main>
+
+<script>
+  var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
+  var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false };
+  var app = document.getElementById('app');
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pts(x) { return String(x).replace('.', ','); }
+  function message(cls, txt) { var p = document.getElementById('message'); if (p) { p.className = cls; p.textContent = txt; p.scrollIntoView({ block: 'nearest' }); } }
+  function echec(e) { message('erreur', e && e.message || String(e)); boutons(false); }
+  function boutons(occupe) { Array.prototype.forEach.call(document.querySelectorAll('button.btn'), function (b) { b.disabled = occupe; }); }
+
+  // ---- Accès -------------------------------------------------------------
+  if (etat.id && etat.code) ouvrir();
+  else ecranAdmin();
+
+  function ecranAdmin() {
+    app.innerHTML = '<div class="carte"><label class="mini" for="ca">Code administrateur</label>'
+      + '<div class="ligne"><input id="ca" type="password" autocomplete="current-password"><button class="btn" id="go">Entrer</button></div>'
+      + '<p id="message"></p></div>';
+    document.getElementById('go').onclick = function () { etat.code = document.getElementById('ca').value.trim(); listeAdmin(''); };
+  }
+
+  function listeAdmin(we) {
+    google.script.run.withSuccessHandler(function (s) {
+      var d = JSON.parse(s); etat.admin = true;
+      if (!we && d.weekends.length) {
+        // Week-end en cours ou prochain : celui dont le dimanche n'est pas encore passé.
+        var auj = new Date().toISOString().slice(0, 10);
+        we = d.weekends.filter(function (w) { return new Date(Date.parse(w + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) >= auj; })[0] || d.weekends[d.weekends.length - 1];
+      }
+      var rs = d.rencontres.filter(function (r) { return r.we === we; });
+      app.innerHTML = '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option' + (w === we ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></div>'
+        + '<div class="carte"><table>' + rs.map(function (r) {
+          return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
+            + (r.statut === 'programmee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
+        }).join('') + '</table></div>';
+      document.getElementById('w').onchange = function (e) { listeAdmin(e.target.value); };
+      Array.prototype.forEach.call(app.querySelectorAll('tr[data-id]'), function (tr) {
+        tr.onclick = function () { etat.id = tr.getAttribute('data-id'); ouvrir(); };
+      });
+    }).withFailureHandler(function (e) { ecranAdmin(); message('erreur', e.message); }).listeAdmin(etat.code, we || '');
+  }
+
+  function ouvrir() {
+    app.innerHTML = '<p class="vide">Chargement…</p>';
+    google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); })
+      .withFailureHandler(function (e) { app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; })
+      .ouvrirRencontre(etat.id, etat.code);
+  }
+
+  // ---- Feuille de match ----------------------------------------------------
+  function options(liste, choisi) {
+    return '<option value="">—</option>' + liste.map(function (j) {
+      return '<option value="' + esc(j.nom) + '"' + (j.nom === choisi ? ' selected' : '') + '>' + esc(j.nom) + (j.clt ? ' (' + esc(j.clt) + ')' : '') + '</option>';
+    }).join('');
+  }
+
+  function selecteurs(cote, m) {
+    var liste = cote === 'A' ? etat.vue.joueursA : etat.vue.joueursB;
+    var actuel = (cote === 'A' ? m.joueursA : m.joueursB).split(' / ');
+    var n = m.type === 'double' ? 2 : 1, h = '';
+    for (var i = 0; i < n; i++) h += '<select data-j="' + cote + i + '">' + options(liste, actuel[i] || '') + '</select>';
+    return h;
+  }
+
+  function rendre() {
+    var v = etat.vue, r = v.rencontre, R = v.resultat;
+    document.getElementById('sousTitre').textContent = r.nomTableau + (r.poule ? ' · Poule ' + r.poule : '') + (r.journee ? ' · Journée ' + r.journee : '');
+    document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + pts(R.pointsA) + '</span><span>' + pts(R.pointsB) + ' ' + esc(r.equipeB) + '</span></div>';
+    var cloturee = r.statut === 'terminee';
+    var h = '';
+    if (r.forfait) h += '<p class="erreur">Forfait de ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '.</p>';
+    if (R.acquisPar && !cloturee) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
+    if (R.doubleDecisif && !R.vainqueur) h += '<p class="erreur">Égalité : saisissez le double décisif (super tie-break à 10).</p>';
+    if (cloturee && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez la fédération.</p>';
+    h += '<div class="carte">' + v.matchs.filter(function (m) { return m.code !== 'DD' || R.doubleDecisif; }).map(function (m) {
+      var fait = m.vainqueur || m.particularite;
+      return '<div class="match" data-m="' + m.code + '"><h3><span>' + (m.code === 'DD' ? 'Double décisif' : (m.type === 'simple' ? 'Simple ' : 'Double ') + m.code.slice(1)) + ' <span class="discret">(' + pts(m.points) + ' pt)</span></span><span class="etat">' + (fait ? 'Enregistré ✓' : '') + '</span></h3>'
+        + '<label class="mini">' + esc(r.equipeA) + '</label><div class="ligne">' + selecteurs('A', m) + '</div>'
+        + '<label class="mini">' + esc(r.equipeB) + '</label><div class="ligne">' + selecteurs('B', m) + '</div>'
+        + '<label class="mini">Vainqueur</label><div class="choix"><button type="button" data-v="A" class="' + (m.vainqueur === 'A' ? 'actif' : '') + '">' + esc(r.equipeA) + '</button><button type="button" data-v="B" class="' + (m.vainqueur === 'B' ? 'actif' : '') + '">' + esc(r.equipeB) + '</button></div>'
+        + '<div class="ligne"><input type="text" inputmode="numeric" data-score placeholder="Score du vainqueur : 6-4 3-6 10-8" value="' + esc(m.score) + '">'
+        + '<select data-part style="flex:0 0 7.5em">' + ['', 'W.O.', 'Abandon', 'Non joué'].map(function (p) { return '<option' + (p === m.particularite ? ' selected' : '') + ' value="' + p + '">' + (p || 'Normal') + '</option>'; }).join('') + '</select></div>'
+        + '<button class="btn" data-save' + (cloturee && !v.estAdmin ? ' disabled' : '') + '>Enregistrer ' + m.code + '</button></div>';
+    }).join('') + '</div><p id="message"></p>';
+    h += '<div class="carte"><b>Rencontre</b><div class="actions">'
+      + (!cloturee ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
+      + (!r.forfait ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
+      + (v.estAdmin && cloturee ? '<button class="btn secondaire" data-act="rouvrir">Rouvrir</button>' : '')
+      + (v.estAdmin && r.forfait ? '<button class="btn secondaire" data-act="annulerForfait">Annuler le forfait</button>' : '')
+      + (v.estAdmin ? '<button class="btn secondaire" id="retour">Liste des rencontres</button>' : '')
+      + '</div><p class="discret">' + [r.lieu, r.ja ? 'JA ' + r.ja : ''].filter(String).map(esc).join(' · ') + '</p></div>';
+    app.innerHTML = h;
+
+    Array.prototype.forEach.call(app.querySelectorAll('.match'), function (bloc) {
+      Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (b) {
+        b.onclick = function () {
+          var deja = b.classList.contains('actif');
+          Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (x) { x.classList.remove('actif'); });
+          if (!deja) b.classList.add('actif');
+        };
+      });
+      bloc.querySelector('[data-save]').onclick = function () { enregistrer(bloc); };
+    });
+    Array.prototype.forEach.call(app.querySelectorAll('[data-act]'), function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-act');
+        var txt = { terminee: 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.', forfaitA: 'Déclarer le forfait de ' + r.equipeA + ' ?', forfaitB: 'Déclarer le forfait de ' + r.equipeB + ' ?', rouvrir: 'Rouvrir la rencontre ?', annulerForfait: 'Annuler le forfait ?' }[act];
+        if (!confirm(txt)) return;
+        boutons(true);
+        google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); message('ok', 'Enregistré.'); })
+          .withFailureHandler(echec).changerStatut(etat.id, etat.code, act);
+      };
+    });
+    var ret = document.getElementById('retour'); if (ret) ret.onclick = function () { listeAdmin(etat.vue.rencontre.we); };
+  }
+
+  function enregistrer(bloc) {
+    var code = bloc.getAttribute('data-m');
+    var val = function (sel) { var e = bloc.querySelector(sel); return e ? e.value : ''; };
+    var joueurs = function (cote) { return [val('[data-j="' + cote + '0"]'), val('[data-j="' + cote + '1"]')].filter(String).join(' / '); };
+    var actif = bloc.querySelector('.choix button.actif');
+    var saisie = { code: code, joueursA: joueurs('A'), joueursB: joueurs('B'), vainqueur: actif ? actif.getAttribute('data-v') : '', score: val('[data-score]').trim(), particularite: val('[data-part]') };
+    if (!saisie.vainqueur && saisie.particularite !== 'Non joué') { message('erreur', code + ' : choisissez le vainqueur.'); return; }
+    boutons(true);
+    google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); message('ok', code + ' enregistré.'); })
+      .withFailureHandler(echec).enregistrerMatch(etat.id, etat.code, saisie);
+  }
+</script>
+</body>
+</html>
