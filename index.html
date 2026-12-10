@@ -55,6 +55,9 @@
   .duel .gagne { font-weight: 700; }
   .infos { font-size: 13px; color: var(--gris); }
   details summary { cursor: pointer; font-size: 13px; color: var(--vert); margin-top: 6px; }
+  .compo summary { margin-top: 0; }
+  .equipeCompo { font-size: 13px; padding: 6px 0; border-top: 1px solid var(--ligne); }
+  .equipeCompo:first-of-type { border-top: 0; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { padding: 6px 5px; text-align: center; border-bottom: 1px solid var(--ligne); font-size: 14px; }
   th { font-size: 12px; color: var(--gris); font-weight: 600; }
@@ -172,6 +175,14 @@
       }).join('') + '</table></div>';
   }
 
+  // Joueurs de chaque équipe (onglet Joueurs du Sheet) : un joueur ajouté au Sheet apparaît ici.
+  function compositions(equipes, joueurs) {
+    return '<details class="carte compo"><summary>Composition des équipes</summary>' + equipes.map(function (e) {
+      var liste = (joueurs[e] || []).map(function (j) { return esc(j.nom) + ' <span class="discret">(' + (j.clt === '3000' ? 'NC' : esc(j.clt)) + ')</span>'; });
+      return '<div class="equipeCompo"><b>' + esc(e) + '</b><br>' + (liste.join(' · ') || '<span class="discret">—</span>') + '</div>';
+    }).join('') + '</details>';
+  }
+
   function rendre() {
     var d = etat.donnees; if (!d) return;
     var qualifies = d.qualif.qualifies;
@@ -182,7 +193,8 @@
       return '<section><h2>Poule ' + esc(p.id) + '</h2>'
         + (rs.length ? rs.map(carteRencontre).join('') : '<p class="vide">Pas de rencontre ce week-end.</p>')
         + (exempt.length && rs.length ? '<p class="discret">Exempt : ' + esc(exempt.join(', ')) + '</p>' : '')
-        + tableClassement(d.classements[p.id] || [], qualifies.filter(function (x) { return x.poule === p.id; })) + '</section>';
+        + tableClassement(d.classements[p.id] || [], qualifies.filter(function (x) { return x.poule === p.id; }))
+        + compositions(p.equipes, d.joueurs || {}) + '</section>';
     }).join('');
     var finales = d.rencontres.filter(function (r) { return r.phase === 'finale'; });
     html = '<div class="poules">' + html + '</div>';
