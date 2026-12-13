@@ -168,6 +168,8 @@
   .vide { color: var(--gris); text-align: center; padding: 18px; }
   .erreur { background: var(--rouge-clair); color: var(--rouge); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
   .ok { background: var(--vert-clair); color: var(--vert); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .msg:empty { display: none; }
+  .msg { margin: 8px 0 0; color: var(--gris); font-size: 14px; }
   .btn { font: inherit; border: 0; border-radius: 10px; padding: 10px 15px; background: var(--vert); color: #fff; cursor: pointer; font-weight: 650; }
   .btn:hover { background: var(--vert-vif); }
   .btn.secondaire { background: #eef1ef; color: var(--texte); }
@@ -319,10 +321,13 @@
     var statut = r.forfait ? 'Forfait ' + (r.forfait === 'A' ? r.equipeA : r.equipeB)
       : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut];
     var quand = [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' · ') || 'Date et heure à confirmer';
+    // Forfait : on affiche « W.O. » (le score compte toujours dans le classement).
+    var ptsA = !aJoue ? '' : r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA);
+    var ptsB = !aJoue ? '' : r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
     var h = '<div class="renc ' + esc(r.statut) + '"><div class="renc-haut"><span class="quand">' + esc(quand) + (r.lieu ? ' · ' + esc(r.lieu) : '') + '</span>'
       + '<span class="badge ' + (r.forfait ? 'forfait' : esc(r.statut)) + '">' + esc(statut) + '</span></div>'
-      + '<div class="eq ' + (gA ? 'gagne' : gB ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeA) + '</span><span class="pts">' + (aJoue ? pts(R.pointsA) : '') + '</span></div>'
-      + '<div class="eq ' + (gB ? 'gagne' : gA ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeB) + '</span><span class="pts">' + (aJoue ? pts(R.pointsB) : '') + '</span></div>';
+      + '<div class="eq ' + (gA ? 'gagne' : gB ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeA) + '</span><span class="pts">' + ptsA + '</span></div>'
+      + '<div class="eq ' + (gB ? 'gagne' : gA ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeB) + '</span><span class="pts">' + ptsB + '</span></div>';
     var bas = [];
     if (R.acquisPar && r.statut === 'en_cours') bas.push('Acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB));
     if (r.ja) bas.push('JA ' + esc(r.ja));

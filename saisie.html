@@ -168,6 +168,8 @@
   .vide { color: var(--gris); text-align: center; padding: 18px; }
   .erreur { background: var(--rouge-clair); color: var(--rouge); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
   .ok { background: var(--vert-clair); color: var(--vert); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .msg:empty { display: none; }
+  .msg { margin: 8px 0 0; color: var(--gris); font-size: 14px; }
   .btn { font: inherit; border: 0; border-radius: 10px; padding: 10px 15px; background: var(--vert); color: #fff; cursor: pointer; font-weight: 650; }
   .btn:hover { background: var(--vert-vif); }
   .btn.secondaire { background: #eef1ef; color: var(--texte); }
@@ -221,8 +223,15 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pts(x) { return String(x).replace('.', ','); }
-  function message(cls, txt) { var p = document.getElementById('message'); if (p) { p.className = cls; p.textContent = txt; p.scrollIntoView({ block: 'nearest' }); } }
-  function echec(e) { message('erreur', e && e.message || String(e)); boutons(false); }
+  // Message près du match concerné (code), sinon sous la liste des matchs. La page ne saute pas.
+  function message(cls, txt, code) {
+    var p = code ? document.querySelector('.match[data-m="' + code + '"] .msg') : document.getElementById('message');
+    if (!p) p = document.getElementById('message');
+    if (p) { p.className = 'msg ' + cls; p.textContent = txt; if (!code) p.scrollIntoView({ block: 'nearest' }); }
+  }
+  function echec(e, code) { message('erreur', e && e.message || String(e), code); boutons(false); }
+  // Redessine la page sans bouger l'endroit où l'on se trouve.
+  function rendreSurPlace() { var y = window.pageYOffset; rendre(); window.scrollTo(0, y); }
   function boutons(occupe) { Array.prototype.forEach.call(document.querySelectorAll('button.btn'), function (b) { b.disabled = occupe; }); }
 
   // ---- Accès -------------------------------------------------------------
@@ -248,7 +257,7 @@
       app.innerHTML = '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option' + (w === we ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></div>'
         + '<div class="carte"><table>' + rs.map(function (r) {
           return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
-            + (r.statut === 'programmee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
+            + (r.forfait ? 'W.O.' : r.statut === 'programmee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
         }).join('') + '</table></div>';
       document.getElementById('w').onchange = function (e) { listeAdmin(e.target.value); };
       Array.prototype.forEach.call(app.querySelectorAll('tr[data-id]'), function (tr) {
@@ -282,7 +291,8 @@
   function rendre() {
     var v = etat.vue, r = v.rencontre, R = v.resultat;
     document.getElementById('sousTitre').textContent = r.nomTableau + (r.poule ? ' · Poule ' + r.poule : '') + (r.journee ? ' · Journée ' + r.journee : '');
-    document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + pts(R.pointsA) + '</span><span>' + pts(R.pointsB) + ' ' + esc(r.equipeB) + '</span></div>';
+    var sA = r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA), sB = r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
+    document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + sA + '</span><span>' + sB + ' ' + esc(r.equipeB) + '</span></div>';
     var cloturee = r.statut === 'terminee';
     var h = '';
     if (r.forfait) h += '<p class="erreur">Forfait de ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '.</p>';
@@ -297,7 +307,7 @@
         + '<label class="mini">Vainqueur</label><div class="choix"><button type="button" data-v="A" class="' + (m.vainqueur === 'A' ? 'actif' : '') + '">' + esc(r.equipeA) + '</button><button type="button" data-v="B" class="' + (m.vainqueur === 'B' ? 'actif' : '') + '">' + esc(r.equipeB) + '</button></div>'
         + '<div class="ligne"><input type="text" inputmode="numeric" data-score placeholder="Score du vainqueur : 6-4 3-6 10-8" value="' + esc(m.score) + '">'
         + '<select data-part style="flex:0 0 7.5em">' + ['', 'W.O.', 'Abandon', 'Non joué'].map(function (p) { return '<option' + (p === m.particularite ? ' selected' : '') + ' value="' + p + '">' + (p || 'Normal') + '</option>'; }).join('') + '</select></div>'
-        + '<button class="btn" data-save' + (cloturee && !v.estAdmin ? ' disabled' : '') + '>Enregistrer ' + m.code + '</button></div>';
+        + '<button class="btn" data-save' + (cloturee && !v.estAdmin ? ' disabled' : '') + '>Enregistrer ' + m.code + '</button><p class="msg"></p></div>';
     }).join('') + '</div><p id="message"></p>';
     h += '<div class="carte"><b>Rencontre</b><div class="actions">'
       + (!cloturee ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
@@ -324,8 +334,9 @@
         var txt = { terminee: 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.', forfaitA: 'Déclarer le forfait de ' + r.equipeA + ' ?', forfaitB: 'Déclarer le forfait de ' + r.equipeB + ' ?', rouvrir: 'Rouvrir la rencontre ?', annulerForfait: 'Annuler le forfait ?' }[act];
         if (!confirm(txt)) return;
         boutons(true);
-        google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); message('ok', 'Enregistré.'); })
-          .withFailureHandler(echec).changerStatut(etat.id, etat.code, act);
+        message('', 'Enregistrement…');
+        google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendreSurPlace(); message('ok', 'Enregistré.'); })
+          .withFailureHandler(function (e) { echec(e); }).changerStatut(etat.id, etat.code, act);
       };
     });
     var ret = document.getElementById('retour'); if (ret) ret.onclick = function () { listeAdmin(etat.vue.rencontre.we); };
@@ -337,10 +348,11 @@
     var joueurs = function (cote) { return [val('[data-j="' + cote + '0"]'), val('[data-j="' + cote + '1"]')].filter(String).join(' / '); };
     var actif = bloc.querySelector('.choix button.actif');
     var saisie = { code: code, joueursA: joueurs('A'), joueursB: joueurs('B'), vainqueur: actif ? actif.getAttribute('data-v') : '', score: val('[data-score]').trim(), particularite: val('[data-part]') };
-    if (!saisie.vainqueur && saisie.particularite !== 'Non joué') { message('erreur', code + ' : choisissez le vainqueur.'); return; }
+    if (!saisie.vainqueur && saisie.particularite !== 'Non joué') { message('erreur', code + ' : choisissez le vainqueur.', code); return; }
     boutons(true);
-    google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); message('ok', code + ' enregistré.'); })
-      .withFailureHandler(echec).enregistrerMatch(etat.id, etat.code, saisie);
+    message('', 'Enregistrement de ' + code + '…', code);
+    google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendreSurPlace(); message('ok', code + ' enregistré.', code); })
+      .withFailureHandler(function (e) { echec(e, code); }).enregistrerMatch(etat.id, etat.code, saisie);
   }
 </script>
 </body>
