@@ -156,6 +156,24 @@
 
   .phaseFinale { margin-top: 18px; }
   .phaseFinale h4 { font-size: 15px; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .06em; margin: 0 2px 8px; }
+  /* Tableau final (élimination directe) : une colonne par tour, défilement horizontal sur téléphone. */
+  .tf { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+  .tf-tour { flex: 0 0 196px; display: flex; flex-direction: column; }
+  .tf-nom { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; margin: 0 2px 6px; }
+  .tf-matchs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+  .tf-match { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; box-shadow: var(--ombre); overflow: hidden; }
+  .tf-match.bye { opacity: .75; }
+  .tf-quand { font-size: 11px; color: var(--gris); padding: 4px 9px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
+  .tf-eq { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; font-size: 14px; }
+  .tf-eq + .tf-eq { border-top: 1px solid var(--ligne); }
+  .tf-eq .nom { min-width: 0; overflow-wrap: anywhere; }
+  .tf-eq .nom.aDefinir { color: var(--gris); font-style: italic; }
+  .tf-eq .nom small { display: block; font-style: normal; font-size: 11px; color: var(--vert-vif); }
+  .tf-eq.gagne { font-weight: 700; background: var(--vert-clair); }
+  .tf-eq.perd .nom { color: var(--gris); }
+  .tf-eq.exempt .nom { color: var(--gris); }
+  .tf-eq .pts { font-weight: 700; white-space: nowrap; }
+  .tf-champion { flex-basis: 170px; }
   .note { font-size: 13px; color: var(--gris); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
 
   /* Éléments communs (page de saisie) */
@@ -253,8 +271,9 @@
         var auj = new Date().toISOString().slice(0, 10);
         we = d.weekends.filter(function (w) { return new Date(Date.parse(w + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) >= auj; })[0] || d.weekends[d.weekends.length - 1];
       }
-      var rs = d.rencontres.filter(function (r) { return r.we === we; });
-      app.innerHTML = '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option' + (w === we ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select></div>'
+      var rs = d.rencontres.filter(function (r) { return we === 'finale' ? !r.we : r.we === we; });
+      app.innerHTML = '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option' + (w === we ? ' selected' : '') + '>' + w + '</option>'; }).join('')
+        + (d.finale ? '<option value="finale"' + (we === 'finale' ? ' selected' : '') + '>Phase finale (date à fixer)</option>' : '') + '</select></div>'
         + '<div class="carte"><table>' + rs.map(function (r) {
           return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
             + (r.forfait ? 'W.O.' : r.statut === 'programmee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';

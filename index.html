@@ -156,6 +156,24 @@
 
   .phaseFinale { margin-top: 18px; }
   .phaseFinale h4 { font-size: 15px; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .06em; margin: 0 2px 8px; }
+  /* Tableau final (élimination directe) : une colonne par tour, défilement horizontal sur téléphone. */
+  .tf { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+  .tf-tour { flex: 0 0 196px; display: flex; flex-direction: column; }
+  .tf-nom { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; margin: 0 2px 6px; }
+  .tf-matchs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+  .tf-match { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; box-shadow: var(--ombre); overflow: hidden; }
+  .tf-match.bye { opacity: .75; }
+  .tf-quand { font-size: 11px; color: var(--gris); padding: 4px 9px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
+  .tf-eq { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; font-size: 14px; }
+  .tf-eq + .tf-eq { border-top: 1px solid var(--ligne); }
+  .tf-eq .nom { min-width: 0; overflow-wrap: anywhere; }
+  .tf-eq .nom.aDefinir { color: var(--gris); font-style: italic; }
+  .tf-eq .nom small { display: block; font-style: normal; font-size: 11px; color: var(--vert-vif); }
+  .tf-eq.gagne { font-weight: 700; background: var(--vert-clair); }
+  .tf-eq.perd .nom { color: var(--gris); }
+  .tf-eq.exempt .nom { color: var(--gris); }
+  .tf-eq .pts { font-weight: 700; white-space: nowrap; }
+  .tf-champion { flex-basis: 170px; }
   .note { font-size: 13px; color: var(--gris); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
 
   /* Éléments communs (page de saisie) */
@@ -344,6 +362,36 @@
     return h + '</div>';
   }
 
+  // Phase finale : tableau à élimination directe, comme dans le tirage au sort.
+  // Tant que les poules ne sont pas finies, chaque place montre son libellé (« 1er poule A ») et l'équipe qualifiée à ce jour.
+  function tableauFinal(d) {
+    var tf = d.tableauFinal;
+    if (!tf || !tf.tours || !tf.tours.length) return '';
+    var parId = {};
+    d.rencontres.forEach(function (r) { parId[r.id] = r; });
+    function cote(c, gagne, perd, score) {
+      var nom = c.equipe ? '<span class="nom">' + esc(c.equipe) + '</span>'
+        : '<span class="nom aDefinir">' + esc(c.libelle) + (c.provisoire ? '<small>à ce jour : ' + esc(c.provisoire) + '</small>' : '') + '</span>';
+      return '<div class="tf-eq' + (gagne ? ' gagne' : perd ? ' perd' : '') + (c.bye ? ' exempt' : '') + '">' + nom + '<span class="pts">' + (score || '') + '</span></div>';
+    }
+    var colonnes = tf.tours.map(function (t) {
+      return '<div class="tf-tour"><div class="tf-nom">' + esc(t.nom) + '</div><div class="tf-matchs">' + t.matchs.map(function (m) {
+        var r = parId[m.id] || {};
+        var joue = m.pointsA !== undefined && (m.termine || r.statut === 'en_cours' || m.forfait);
+        var sA = !joue ? '' : m.forfait ? (m.forfait === 'B' ? 'W.O.' : '') : pts(m.pointsA);
+        var sB = !joue ? '' : m.forfait ? (m.forfait === 'A' ? 'W.O.' : '') : pts(m.pointsB);
+        var gA = m.vainqueur === 'A' && !m.bye, gB = m.vainqueur === 'B' && !m.bye;
+        var quand = m.bye ? 'Qualifié d\'office' : [r.date ? jour(r.date) : '', heure(r.heure), r.lieu ? esc(r.lieu) : ''].filter(String).join(' · ') || 'Date à fixer';
+        return '<div class="tf-match' + (m.bye ? ' bye' : '') + '"><div class="tf-quand">' + quand + '</div>'
+          + cote(m.a, gA, gB, sA) + cote(m.b, gB, gA, sB) + '</div>';
+      }).join('') + '</div></div>';
+    }).join('');
+    var champion = '<div class="tf-tour tf-champion"><div class="tf-nom">Vainqueur</div><div class="tf-matchs"><div class="tf-match"><div class="tf-eq' + (tf.champion ? ' gagne' : '') + '">'
+      + (tf.champion ? '<span class="nom">🏆 ' + esc(tf.champion) + '</span>' : '<span class="nom aDefinir">À définir</span>') + '</div></div></div></div>';
+    var note = d.poulesTerminees ? '' : '<p class="discret">Les équipes seront connues à la fin de la phase de poules. En petit : les qualifiés à ce jour.</p>';
+    return '<div class="phaseFinale"><h4>Phase finale</h4>' + note + '<div class="tf">' + colonnes + champion + '</div></div>';
+  }
+
   function tableClassement(lignes, qualifies) {
     // Places qualificatives d'après le classement du moment (dès qu'une rencontre est jouée).
     var q = {};
@@ -383,8 +431,7 @@
         + compositions(p.equipes, d.joueurs || {}) + '</div></section>';
     }).join('') + '</div>';
     if (aQualif) html += '<p class="legende"><span class="rond"></span>Qualifié pour la phase finale à ce jour</p>';
-    var finales = d.rencontres.filter(function (r) { return r.phase === 'finale'; });
-    if (finales.length) html += '<div class="phaseFinale"><h4>Phase finale</h4>' + finales.map(carteRencontre).join('') + '</div>';
+    html += tableauFinal(d);
     var notes = [d.tableau.qualifTexte].concat(d.qualif.avertissements).filter(Boolean);
     if (notes.length) html += '<div class="note">' + notes.map(esc).join('<br>') + '</div>';
     document.getElementById('contenu').innerHTML = html;
