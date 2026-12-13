@@ -177,6 +177,11 @@
 
   .pied { max-width: 1080px; margin: 0 auto; padding: 18px 16px 30px; display: flex; align-items: center; gap: 10px; color: var(--gris); font-size: 12px; border-top: 1px solid var(--ligne); }
   .pied img { width: 30px; height: 30px; }
+
+  /* Dans une iframe : fond transparent, pas de marge inutile ; ?entete=non masque l'en-tête et le pied FRMT. */
+  body.integre { background: transparent; }
+  body.integre main { padding: 8px 2px 12px; }
+  body.sansEntete .entete, body.sansEntete .pied { display: none; }
 </style>
 
   <style>
