@@ -451,7 +451,7 @@
     }).join('');
     var champion = '<div class="tf-tour tf-champion"><div class="tf-nom">Vainqueur</div><div class="tf-matchs"><div class="tf-match"><div class="tf-eq' + (tf.champion ? ' gagne' : '') + '">'
       + (tf.champion ? '<span class="nom">🏆 ' + esc(tf.champion) + '</span>' : '<span class="nom aDefinir">À définir</span>') + '</div></div></div></div>';
-    var note = d.poulesTerminees ? '' : '<p class="discret">Les équipes seront connues à la fin de la phase de poules. En petit : les qualifiés à ce jour.</p>';
+    var note = d.poulesTerminees ? '' : '<p class="discret">Les équipes seront connues à la fin de la phase de poules. En petit : les équipes qualifiées à ce jour.</p>';
     return '<div class="phaseFinale"><h4>Phase finale</h4>' + note + '<div class="tf">' + colonnes + champion + '</div></div>';
   }
 
@@ -493,7 +493,7 @@
         + tableClassement(lignes, qualifies.filter(function (x) { return x.poule === p.id; }))
         + compositions(p.equipes, d.joueurs || {}) + '</div></section>';
     }).join('') + '</div>';
-    if (aQualif) html += '<p class="legende"><span class="rond"></span>Qualifié pour la phase finale à ce jour</p>';
+    if (aQualif) html += '<p class="legende"><span class="rond"></span>En vert : équipes qualifiées pour la phase finale à ce jour</p>';
     html += tableauFinal(d);
     // Seule la règle de qualification est affichée au public (pas les remarques internes du calcul).
     var notes = [d.tableau.qualifTexte].filter(Boolean);
@@ -535,7 +535,7 @@
   function libelleJournee() {
     if (!etat.we) return 'Toutes les journées';
     var i = etat.meta.weekends.indexOf(etat.we);
-    return (i === 0 ? '1re' : (i + 1) + 'e') + ' journée · ' + libelleWE(etat.we) + ' ' + etat.we.slice(0, 4);
+    return (i === 0 ? '1ère' : (i + 1) + 'e') + ' journée · ' + libelleWE(etat.we) + ' ' + etat.we.slice(0, 4);
   }
 
   function scoreRencontre(r) {
@@ -595,7 +595,7 @@
       if (fin.length) s += '<div class="pr-poule"><h3>Phase finale</h3><table class="pr-rencs">' + fin.map(function (r) {
         return '<tr class="pr-tour"><td colspan="5">' + esc(r.tour || '') + '</td></tr>' + lignesRencontre(r);
       }).join('') + '</table></div>';
-      if (aQualif) s += '<p class="pr-legende"><span class="rond"></span>Qualifié pour la phase finale à ce jour</p>';
+      if (aQualif) s += '<p class="pr-legende"><span class="rond"></span>En vert : équipes qualifiées pour la phase finale à ce jour</p>';
       if (d.tableau.qualifTexte) s += '<p class="pr-note">' + esc(d.tableau.qualifTexte) + '</p>';
       return s + '</section>';
     }).join('');
