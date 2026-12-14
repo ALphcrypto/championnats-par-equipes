@@ -432,7 +432,8 @@
     }).join('') + '</div>';
     if (aQualif) html += '<p class="legende"><span class="rond"></span>Qualifié pour la phase finale à ce jour</p>';
     html += tableauFinal(d);
-    var notes = [d.tableau.qualifTexte].concat(d.qualif.avertissements).filter(Boolean);
+    // Seule la règle de qualification est affichée au public (pas les remarques internes du calcul).
+    var notes = [d.tableau.qualifTexte].filter(Boolean);
     if (notes.length) html += '<div class="note">' + notes.map(esc).join('<br>') + '</div>';
     document.getElementById('contenu').innerHTML = html;
   }
