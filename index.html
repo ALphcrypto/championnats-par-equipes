@@ -202,6 +202,60 @@
   body.integre { background: transparent; }
   body.integre main { padding: 8px 2px 12px; }
   body.sansEntete .entete, body.sansEntete .pied { display: none; }
+
+  /* Bouton Imprimer */
+  .puces button.imprBtn[data-p="tous"] { background: var(--vert-clair); border-color: #cfe5d6; color: var(--vert-fonce); font-weight: 650; }
+  .puces button.imprBtn:disabled { opacity: .5; cursor: wait; }
+  #imprMsg { white-space: nowrap; }
+
+  /* Vue d'impression (A4) : cachée à l'écran. */
+  #impression { display: none; }
+  @media print {
+    @page { size: A4; margin: 11mm 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 10pt; }
+    body.impr .entete, body.impr main, body.impr .pied { display: none !important; }
+    body.impr #impression { display: block; }
+    /* Impression sans les boutons (Ctrl+P) : on retire les filtres et les éléments interactifs. */
+    body:not(.impr) .filtres, body:not(.impr) .championnats, body:not(.impr) .compo { display: none; }
+
+    .pr-entete { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--vert); padding-bottom: 8px; margin-bottom: 10px; }
+    .pr-entete img { width: 52px; height: 52px; }
+    .pr-entete > div:nth-child(2) { flex: 1; }
+    .pr-fed { font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); font-weight: 600; }
+    .pr-titre { font-size: 15pt; font-weight: 750; color: var(--vert-fonce); line-height: 1.2; }
+    .pr-sous { font-size: 11pt; font-weight: 650; color: var(--rouge); margin-top: 2px; }
+    .pr-edite { font-size: 8pt; color: var(--gris); align-self: flex-end; white-space: nowrap; }
+
+    .pr-tab.saut { break-before: page; page-break-before: always; }
+    .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
+    .pr-tab h2 span { font-size: 9pt; font-weight: 500; opacity: .85; margin-left: 6px; }
+    .pr-poule { break-inside: avoid; page-break-inside: avoid; border: 1px solid var(--ligne); border-radius: 8px; padding: 6px 8px 4px; margin-bottom: 8px; }
+    .pr-poule h3 { margin: 0 0 4px; font-size: 10.5pt; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .05em; }
+    .pr-rencs { margin-bottom: 4px; }
+    .pr-rencs td { font-size: 9.5pt; padding: 3px 4px; border-bottom: 0; vertical-align: top; }
+    .pr-rencs tr.pr-r td { border-top: 1px solid var(--ligne); }
+    .pr-rencs tr.pr-r:first-child td { border-top: 0; }
+    .pr-quand { width: 18%; text-align: left; color: var(--gris); font-size: 8.5pt !important; }
+    .pr-quand span { font-size: 8pt; }
+    .pr-a { text-align: right; width: 26%; }
+    .pr-b { text-align: left; width: 26%; }
+    .pr-a.g, .pr-b.g { font-weight: 750; }
+    .pr-sc { width: 11%; font-weight: 800; white-space: nowrap; }
+    .pr-st { width: 13%; text-align: right; color: var(--gris); font-size: 8pt !important; }
+    .pr-m td { padding-top: 0 !important; text-align: left; font-size: 8.5pt !important; color: #333; }
+    .pr-m div { padding: 1px 0; }
+    .pr-m b { color: var(--gris); display: inline-block; min-width: 2.2em; }
+    .pr-m i { color: var(--gris); }
+    .pr-score { font-weight: 650; white-space: nowrap; }
+    .pr-tour td { text-align: left; font-size: 8.5pt !important; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; padding-top: 6px !important; }
+    .pr-vide { margin: 2px 0 4px; font-size: 8.5pt; color: var(--gris); }
+    #impression .classement th, #impression .classement td { padding: 3px 4px; font-size: 9pt; }
+    #impression .classement .rond { width: 17px; height: 17px; font-size: 8.5pt; }
+    .pr-legende { font-size: 8pt; color: var(--gris); margin: 2px 0; display: flex; align-items: center; gap: 5px; }
+    .pr-legende .rond { width: 8px; height: 8px; border-radius: 50%; background: var(--vert); display: inline-block; }
+    .pr-note { font-size: 8.5pt; color: var(--gris); margin: 4px 0 0; }
+  }
 </style>
 
 </head>
@@ -224,9 +278,14 @@
     <div class="filtres">
       <div id="tableaux"></div>
       <div class="groupe"><span class="lib">Journée</span><div class="puces" id="we"></div></div>
+      <div class="groupe"><span class="lib">Imprimer</span><div class="puces" id="impr">
+        <button data-p="tous" class="imprBtn">🖨 Tous les tableaux (PDF)</button><button data-p="un" class="imprBtn">Ce tableau</button>
+      </div><span class="discret" id="imprMsg"></span></div>
     </div>
     <div id="contenu"><p class="vide">Chargement…</p></div>
   </main>
+  <!-- Vue d'impression : cachée à l'écran, seule visible quand on imprime avec les boutons « Imprimer ». -->
+  <div id="impression"></div>
 
   <footer class="pied">
     <img src="logo.png" alt="">
@@ -283,8 +342,12 @@
     var parT = PARAMS.t && etat.meta.tableaux.filter(function (t) { return t.id === PARAMS.t; })[0];
     etat.champ = parT ? parT.championnat : (CHAMPIONNATS.filter(function (c) { return tableauxDu(c.id).length; })[0] || {}).id;
     etat.tableau = parT ? parT.id : (tableauxDu(etat.champ)[0] || {}).id;
+    // Lien direct vers le récap imprimable : ?imprimer=tous (ou =un) et, au choix, &j=2026-12-12 pour la journée.
+    var qi = new URLSearchParams(location.search);
+    if (qi.has('j') && (qi.get('j') === '' || etat.meta.weekends.indexOf(qi.get('j')) >= 0)) etat.we = qi.get('j');
     rendreFiltres();
     charger();
+    if (qi.get('imprimer')) imprimer(qi.get('imprimer') === 'tous' ? tableauxDu(etat.champ).map(function (t) { return t.id; }) : [etat.tableau]);
     setInterval(function () { if (!document.hidden) charger(true); }, 45000);
   }).withFailureHandler(erreur).meta();
 
@@ -436,6 +499,107 @@
     var notes = [d.tableau.qualifTexte].filter(Boolean);
     if (notes.length) html += '<div class="note">' + notes.map(esc).join('<br>') + '</div>';
     document.getElementById('contenu').innerHTML = html;
+  }
+
+  // ===== Impression / PDF : récap de la journée choisie (résultats, détail des matchs, classements) =====
+  document.getElementById('impr').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var ids = b.getAttribute('data-p') === 'tous' ? tableauxDu(etat.champ).map(function (t) { return t.id; }) : [etat.tableau];
+    imprimer(ids.filter(Boolean));
+  });
+  window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
+
+  function imprimer(ids) {
+    if (!ids.length) return;
+    var boutons = document.querySelectorAll('.imprBtn'), msg = document.getElementById('imprMsg');
+    function occupe(o) { for (var i = 0; i < boutons.length; i++) boutons[i].disabled = o; }
+    occupe(true);
+    var res = {}, restant = ids.length, echec = null;
+    msg.textContent = 'Préparation du PDF…';
+    ids.forEach(function (id) {
+      google.script.run.withSuccessHandler(function (s) { res[id] = JSON.parse(s); fini(); })
+        .withFailureHandler(function (e) { echec = e; fini(); }).donneesLive(id);
+    });
+    function fini() {
+      if (--restant > 0) { msg.textContent = 'Préparation du PDF… (' + (ids.length - restant) + '/' + ids.length + ')'; return; }
+      occupe(false);
+      if (echec) { msg.textContent = 'Impossible de préparer le PDF : ' + (echec.message || echec); return; }
+      msg.textContent = '';
+      document.getElementById('impression').innerHTML = vueImpression(ids.map(function (id) { return res[id]; }));
+      document.body.classList.add('impr');
+      // Laisse le temps au logo de s'afficher avant d'ouvrir la fenêtre d'impression (« Enregistrer en PDF »).
+      setTimeout(function () { window.print(); }, 400);
+    }
+  }
+
+  function libelleJournee() {
+    if (!etat.we) return 'Toutes les journées';
+    var i = etat.meta.weekends.indexOf(etat.we);
+    return (i === 0 ? '1re' : (i + 1) + 'e') + ' journée · ' + libelleWE(etat.we) + ' ' + etat.we.slice(0, 4);
+  }
+
+  function scoreRencontre(r) {
+    var R = r.resultat, aJoue = r.statut !== 'programmee' || r.forfait;
+    if (!aJoue) return '–';
+    if (r.forfait) return r.forfait === 'B' ? 'W.O. – 0' : '0 – W.O.';
+    return pts(R.pointsA) + ' – ' + pts(R.pointsB);
+  }
+
+  function lignesRencontre(r) {
+    var R = r.resultat, gA = R.vainqueur === 'A', gB = R.vainqueur === 'B';
+    var statut = r.forfait ? 'Forfait ' + (r.forfait === 'A' ? r.equipeA : r.equipeB)
+      : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] || '';
+    var quand = [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' ');
+    var h = '<tr class="pr-r"><td class="pr-quand">' + esc(quand || '—') + (r.lieu ? '<br><span>' + esc(r.lieu) + '</span>' : '') + '</td>'
+      + '<td class="pr-a' + (gA ? ' g' : '') + '">' + esc(r.equipeA) + '</td><td class="pr-sc">' + scoreRencontre(r) + '</td>'
+      + '<td class="pr-b' + (gB ? ' g' : '') + '">' + esc(r.equipeB) + '</td><td class="pr-st">' + esc(statut) + '</td></tr>';
+    var joues = r.forfait ? [] : r.matchs.filter(function (m) { return m.vainqueur || m.particularite; });
+    if (joues.length) {
+      h += '<tr class="pr-m"><td></td><td colspan="4">' + joues.map(function (m) {
+        var v = m.vainqueur === 'B' ? [m.joueursB || r.equipeB, m.joueursA || r.equipeA] : [m.joueursA || r.equipeA, m.joueursB || r.equipeB];
+        var sc = m.particularite === 'W.O.' ? 'W.O.' : m.particularite === 'Non joué' ? 'non joué' : esc(m.score) + (m.particularite === 'Abandon' ? ' ab.' : '');
+        return '<div><b>' + esc(m.code) + '</b> ' + (m.vainqueur ? esc(v[0]) + ' <i>bat</i> ' + esc(v[1]) : esc(v[0]) + ' – ' + esc(v[1])) + ' <span class="pr-score">' + sc + '</span></div>';
+      }).join('') + '</td></tr>';
+    }
+    return h;
+  }
+
+  function tableRencontres(rs) {
+    return '<table class="pr-rencs">' + rs.map(lignesRencontre).join('') + '</table>';
+  }
+
+  function vueImpression(liste) {
+    var c = CHAMPIONNATS.filter(function (x) { return x.id === etat.champ; })[0] || {};
+    var maintenant = new Date();
+    var edite = maintenant.toLocaleDateString('fr-FR') + ' à ' + String(maintenant.getHours()).padStart(2, '0') + 'h' + String(maintenant.getMinutes()).padStart(2, '0');
+    var html = '<div class="pr-entete"><img src="logo.png" alt=""><div><div class="pr-fed">Fédération Royale Marocaine de Tennis</div>'
+      + '<div class="pr-titre">' + esc(c.titre || '') + '</div><div class="pr-sous">Résultats et classements · ' + esc(libelleJournee()) + '</div></div>'
+      + '<div class="pr-edite">Édité le ' + esc(edite) + '</div></div>';
+    html += liste.map(function (d, n) {
+      var qualifies = d.qualif.qualifies;
+      var s = '<section class="pr-tab' + (n ? ' saut' : '') + '"><h2>' + esc(d.tableau.nom) + (FORMATS[d.tableau.format] ? ' <span>' + FORMATS[d.tableau.format] + '</span>' : '') + '</h2>';
+      var aQualif = false;
+      s += d.tableau.poules.map(function (p) {
+        var rs = d.rencontres.filter(function (r) { return r.phase === 'poule' && r.poule === p.id && (!etat.we || r.we === etat.we); });
+        var presents = {}; rs.forEach(function (r) { presents[r.equipeA] = presents[r.equipeB] = true; });
+        var exempt = etat.we ? p.equipes.filter(function (e) { return !presents[e]; }) : [];
+        var lignes = d.classements[p.id] || [];
+        if (lignes.some(function (L) { return L.RJ > 0; })) aQualif = true;
+        return '<div class="pr-poule"><h3>Poule ' + esc(p.id) + '</h3>'
+          + (rs.length ? tableRencontres(rs) : '<p class="pr-vide">Pas de rencontre cette journée.</p>')
+          + (exempt.length && rs.length ? '<p class="pr-vide">Exempt : ' + esc(exempt.join(', ')) + '</p>' : '')
+          + tableClassement(lignes, qualifies.filter(function (x) { return x.poule === p.id; })) + '</div>';
+      }).join('');
+      // Phase finale : les rencontres de la journée choisie (ou toutes, une fois les poules terminées).
+      var fin = d.rencontres.filter(function (r) { return r.phase === 'finale' && (etat.we ? r.we === etat.we : d.poulesTerminees); });
+      if (fin.length) s += '<div class="pr-poule"><h3>Phase finale</h3><table class="pr-rencs">' + fin.map(function (r) {
+        return '<tr class="pr-tour"><td colspan="5">' + esc(r.tour || '') + '</td></tr>' + lignesRencontre(r);
+      }).join('') + '</table></div>';
+      if (aQualif) s += '<p class="pr-legende"><span class="rond"></span>Qualifié pour la phase finale à ce jour</p>';
+      if (d.tableau.qualifTexte) s += '<p class="pr-note">' + esc(d.tableau.qualifTexte) + '</p>';
+      return s + '</section>';
+    }).join('');
+    return html;
   }
 </script>
 </body>

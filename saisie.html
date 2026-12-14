@@ -202,6 +202,60 @@
   body.integre { background: transparent; }
   body.integre main { padding: 8px 2px 12px; }
   body.sansEntete .entete, body.sansEntete .pied { display: none; }
+
+  /* Bouton Imprimer */
+  .puces button.imprBtn[data-p="tous"] { background: var(--vert-clair); border-color: #cfe5d6; color: var(--vert-fonce); font-weight: 650; }
+  .puces button.imprBtn:disabled { opacity: .5; cursor: wait; }
+  #imprMsg { white-space: nowrap; }
+
+  /* Vue d'impression (A4) : cachée à l'écran. */
+  #impression { display: none; }
+  @media print {
+    @page { size: A4; margin: 11mm 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 10pt; }
+    body.impr .entete, body.impr main, body.impr .pied { display: none !important; }
+    body.impr #impression { display: block; }
+    /* Impression sans les boutons (Ctrl+P) : on retire les filtres et les éléments interactifs. */
+    body:not(.impr) .filtres, body:not(.impr) .championnats, body:not(.impr) .compo { display: none; }
+
+    .pr-entete { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--vert); padding-bottom: 8px; margin-bottom: 10px; }
+    .pr-entete img { width: 52px; height: 52px; }
+    .pr-entete > div:nth-child(2) { flex: 1; }
+    .pr-fed { font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); font-weight: 600; }
+    .pr-titre { font-size: 15pt; font-weight: 750; color: var(--vert-fonce); line-height: 1.2; }
+    .pr-sous { font-size: 11pt; font-weight: 650; color: var(--rouge); margin-top: 2px; }
+    .pr-edite { font-size: 8pt; color: var(--gris); align-self: flex-end; white-space: nowrap; }
+
+    .pr-tab.saut { break-before: page; page-break-before: always; }
+    .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
+    .pr-tab h2 span { font-size: 9pt; font-weight: 500; opacity: .85; margin-left: 6px; }
+    .pr-poule { break-inside: avoid; page-break-inside: avoid; border: 1px solid var(--ligne); border-radius: 8px; padding: 6px 8px 4px; margin-bottom: 8px; }
+    .pr-poule h3 { margin: 0 0 4px; font-size: 10.5pt; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .05em; }
+    .pr-rencs { margin-bottom: 4px; }
+    .pr-rencs td { font-size: 9.5pt; padding: 3px 4px; border-bottom: 0; vertical-align: top; }
+    .pr-rencs tr.pr-r td { border-top: 1px solid var(--ligne); }
+    .pr-rencs tr.pr-r:first-child td { border-top: 0; }
+    .pr-quand { width: 18%; text-align: left; color: var(--gris); font-size: 8.5pt !important; }
+    .pr-quand span { font-size: 8pt; }
+    .pr-a { text-align: right; width: 26%; }
+    .pr-b { text-align: left; width: 26%; }
+    .pr-a.g, .pr-b.g { font-weight: 750; }
+    .pr-sc { width: 11%; font-weight: 800; white-space: nowrap; }
+    .pr-st { width: 13%; text-align: right; color: var(--gris); font-size: 8pt !important; }
+    .pr-m td { padding-top: 0 !important; text-align: left; font-size: 8.5pt !important; color: #333; }
+    .pr-m div { padding: 1px 0; }
+    .pr-m b { color: var(--gris); display: inline-block; min-width: 2.2em; }
+    .pr-m i { color: var(--gris); }
+    .pr-score { font-weight: 650; white-space: nowrap; }
+    .pr-tour td { text-align: left; font-size: 8.5pt !important; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; padding-top: 6px !important; }
+    .pr-vide { margin: 2px 0 4px; font-size: 8.5pt; color: var(--gris); }
+    #impression .classement th, #impression .classement td { padding: 3px 4px; font-size: 9pt; }
+    #impression .classement .rond { width: 17px; height: 17px; font-size: 8.5pt; }
+    .pr-legende { font-size: 8pt; color: var(--gris); margin: 2px 0; display: flex; align-items: center; gap: 5px; }
+    .pr-legende .rond { width: 8px; height: 8px; border-radius: 50%; background: var(--vert); display: inline-block; }
+    .pr-note { font-size: 8.5pt; color: var(--gris); margin: 4px 0 0; }
+  }
 </style>
 
   <style>
