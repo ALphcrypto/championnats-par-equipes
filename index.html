@@ -203,6 +203,36 @@
   body.integre main { padding: 8px 2px 12px; }
   body.sansEntete .entete, body.sansEntete .pied { display: none; }
 
+  /* Résultats / Convocations (live) et onglets de l'administration */
+  .vues { display: flex; gap: 6px; background: #e4ebe6; border-radius: 12px; padding: 4px; margin: 0 0 12px; }
+  .vues[hidden], .filtres[hidden] { display: none; }
+  .vues button { flex: 1; border: 0; background: transparent; color: var(--gris); border-radius: 9px; padding: 9px 10px; font-weight: 650; font-size: 14px; cursor: pointer; }
+  .vues button.actif { background: #fff; color: var(--vert-fonce); box-shadow: var(--ombre); }
+
+  /* Convocations : programme par journée, puis par tableau */
+  .cv-jour { margin-top: 14px; }
+  .cv-jour h3 { margin: 0 2px 8px; font-size: 17px; font-weight: 750; color: var(--vert-fonce); }
+  .cv-jour h3 span { font-size: 13px; font-weight: 500; color: var(--gris); margin-left: 4px; }
+  .cv-tab { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; margin-bottom: 12px; }
+  .cv-tab h4 { margin: 0; padding: 9px 14px; font-size: 14px; color: #fff; background: var(--vert); }
+  .cv th, .cv td { text-align: left; padding: 8px 12px; }
+  .cv-quand { width: 30%; }
+  .cv-renc { width: 30%; font-weight: 700; }
+  .cv-renc span { font-size: 12px; font-weight: 400; color: var(--gris); white-space: nowrap; }
+  .cv-lieu { width: 14%; }
+  .cv-ja.tbc { color: var(--ambre); font-weight: 700; }
+  @media screen and (max-width: 640px) {
+    .cv tr:first-child { display: none; }
+    .cv tr { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; padding: 9px 14px; border-bottom: 1px solid var(--ligne); }
+    .cv tr:last-child { border-bottom: 0; }
+    .cv td { border: 0; padding: 0; width: auto; }
+    .cv-quand { grid-column: 1 / -1; font-size: 13px !important; color: var(--gris); }
+    .cv-renc { grid-column: 1 / -1; font-size: 16px !important; }
+    .cv-lieu, .cv-ja { font-size: 13px !important; }
+    .cv-lieu::before { content: "Lieu : "; color: var(--gris); }
+    .cv-ja::before { content: "JA : "; color: var(--gris); font-weight: 400; }
+  }
+
   /* Bouton Imprimer */
   .puces button.imprBtn[data-p="tous"] { background: var(--vert-clair); border-color: #cfe5d6; color: var(--vert-fonce); font-weight: 650; }
   .puces button.imprBtn:disabled { opacity: .5; cursor: wait; }
@@ -217,7 +247,7 @@
     body.impr .entete, body.impr main, body.impr .pied { display: none !important; }
     body.impr #impression { display: block; }
     /* Impression sans les boutons (Ctrl+P) : on retire les filtres et les éléments interactifs. */
-    body:not(.impr) .filtres, body:not(.impr) .championnats, body:not(.impr) .compo { display: none; }
+    body:not(.impr) .filtres, body:not(.impr) .vues, body:not(.impr) .championnats, body:not(.impr) .compo { display: none; }
 
     .pr-entete { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--vert); padding-bottom: 8px; margin-bottom: 10px; }
     .pr-entete img { width: 52px; height: 52px; }
@@ -226,6 +256,18 @@
     .pr-titre { font-size: 15pt; font-weight: 750; color: var(--vert-fonce); line-height: 1.2; }
     .pr-sous { font-size: 11pt; font-weight: 650; color: var(--rouge); margin-top: 2px; }
     .pr-edite { font-size: 8pt; color: var(--gris); align-self: flex-end; white-space: nowrap; }
+
+    #impression .cv-jour h3 { font-size: 12pt; margin: 6px 0; break-after: avoid; }
+    #impression .cv-jour h3 span { font-size: 10pt; }
+    #impression .cv-tab { break-inside: avoid; page-break-inside: avoid; box-shadow: none; border-radius: 6px; margin-bottom: 7px; }
+    #impression .cv-tab h4 { font-size: 10.5pt; padding: 4px 9px; }
+    #impression .cv th { font-size: 7.5pt; padding: 3px 9px; }
+    #impression .cv td { font-size: 9.5pt; padding: 3.5px 9px; }
+    #impression .cv-renc span { font-size: 8pt; }
+    #impression .cv-quand { width: 28%; }
+    #impression .cv-renc { width: 29%; }
+    #impression .cv-lieu { width: 12%; }
+    #impression .cv-ja { white-space: nowrap; }
 
     .pr-tab.saut { break-before: page; page-break-before: always; }
     .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
@@ -275,7 +317,10 @@
   <main>
     <nav class="championnats" id="championnats" aria-label="Championnats"></nav>
     <div class="titreChamp" id="titreChamp"></div>
-    <div class="filtres">
+    <div class="vues" id="vues" hidden>
+      <button data-v="resultats" class="actif">Résultats et classements</button><button data-v="convocations">Convocations</button>
+    </div>
+    <div class="filtres" id="filtres">
       <div id="tableaux"></div>
       <div class="groupe"><span class="lib">Journée</span><div class="puces" id="we"></div></div>
       <div class="groupe"><span class="lib">Imprimer</span><div class="puces" id="impr">
@@ -293,7 +338,9 @@
   </footer>
 
 <script>
-  var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
+  // Partagé par Live.html et Saisie.html : liste des championnats et rendu des convocations.
+  // L'aperçu de l'administration et la page publique utilisent donc exactement le même affichage.
+
   // Tous les championnats par équipes de la FRMT. Un championnat devient cliquable dès que ses tableaux sont dans le Sheet.
   var CHAMPIONNATS = [
     { id: 'grade', petit: 'Grade', nom: 'Grade 1, 2, 3 & 4', titre: 'Championnat du Maroc par équipes Grade 1, 2, 3 & 4' },
@@ -301,6 +348,79 @@
     { id: 'jeunes', petit: 'Jeunes', nom: 'Jeunes', titre: 'Championnat du Maroc par équipes Jeunes' },
     { id: 'coupe-trone', petit: 'Coupe', nom: 'Coupe du Trône', titre: 'Coupe du Trône' }
   ];
+
+  var Convo = (function () {
+    var JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function dt(iso) { return new Date(iso + 'T12:00:00Z'); }
+    function numero(d) { return d.getUTCDate() === 1 ? '1er' : String(d.getUTCDate()); }
+    function jourLong(iso) { var d = dt(iso); return JOURS[d.getUTCDay()] + ' ' + numero(d) + ' ' + MOIS[d.getUTCMonth()]; }
+    function titreJournee(r) {
+      if (r.phase === 'finale') return 'Phase finale';
+      return (String(r.journee) === '1' ? '1ère' : r.journee + 'e') + ' journée';
+    }
+    // « samedi 19 décembre 2026 » ou « du 19 au 20 décembre 2026 », d'après les dates réelles des rencontres.
+    function periode(rs) {
+      var ds = rs.map(function (r) { return r.date; }).sort(), a = dt(ds[0]), b = dt(ds[ds.length - 1]);
+      if (ds[0] === ds[ds.length - 1]) return jourLong(ds[0]).toLowerCase() + ' ' + a.getUTCFullYear();
+      var memeMois = a.getUTCMonth() === b.getUTCMonth(), memeAn = a.getUTCFullYear() === b.getUTCFullYear();
+      return 'du ' + numero(a) + (memeMois ? '' : ' ' + MOIS[a.getUTCMonth()]) + (memeAn ? '' : ' ' + a.getUTCFullYear())
+        + ' au ' + numero(b) + ' ' + MOIS[b.getUTCMonth()] + ' ' + b.getUTCFullYear();
+    }
+    /** « NOM - grade », ou « TBC » tant que le juge-arbitre n'est pas désigné. */
+    function ja(r) { return r.ja ? r.ja + (r.jaGrade ? ' - ' + r.jaGrade : '') : 'TBC'; }
+
+    /** Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet. */
+    function journees(rs) {
+      var ordre = [], parCle = {};
+      rs.forEach(function (r) {
+        var cle = r.phase === 'finale' ? 'Z' : (r.we || '') + '|' + r.journee;
+        if (!parCle[cle]) { parCle[cle] = { cle: cle, titre: titreJournee(r), rencontres: [], tableaux: [] }; ordre.push(parCle[cle]); }
+        var j = parCle[cle], t = j.tableaux.filter(function (x) { return x.id === r.tableau; })[0];
+        if (!t) { t = { id: r.tableau, nom: r.nomTableau, rencontres: [] }; j.tableaux.push(t); }
+        j.rencontres.push(r); t.rencontres.push(r);
+      });
+      ordre.sort(function (a, b) { return a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0; });
+      return ordre;
+    }
+    function parDate(a, b) { var x = a.date + a.heure, y = b.date + b.heure; return x < y ? -1 : x > y ? 1 : 0; }
+
+    /** Programme complet : rs = rencontres dont la convocation est complète. */
+    function html(rs) {
+      if (!rs.length) return '<p class="vide">Aucune convocation pour le moment.</p>';
+      return journees(rs).map(function (j) {
+        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(periode(j.rencontres)) + '</span></h3>'
+          + j.tableaux.map(function (t) {
+            return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
+              + t.rencontres.slice().sort(parDate).map(function (r) {
+                var detail = r.poule ? 'Poule ' + r.poule : r.tour;
+                return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + '</td>'
+                  + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
+                  + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
+              }).join('') + '</table></div>';
+          }).join('') + '</section>';
+      }).join('');
+    }
+
+    /** Fenêtre d'impression (« Enregistrer en PDF ») avec l'en-tête FRMT. La page doit contenir #impression. */
+    function imprimer(rs, titre) {
+      var n = new Date();
+      document.getElementById('impression').innerHTML = '<div class="pr-entete"><img src="logo.png" alt=""><div><div class="pr-fed">Fédération Royale Marocaine de Tennis</div>'
+        + '<div class="pr-titre">' + esc(titre || '') + '</div><div class="pr-sous">Convocations</div></div>'
+        + '<div class="pr-edite">Édité le ' + n.toLocaleDateString('fr-FR') + ' à ' + ('0' + n.getHours()).slice(-2) + 'h' + ('0' + n.getMinutes()).slice(-2) + '</div></div>' + html(rs);
+      document.body.classList.add('impr');
+      setTimeout(function () { window.print(); }, 400);
+    }
+    window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
+
+    return { html: html, imprimer: imprimer, ja: ja, titreJournee: titreJournee };
+  })();
+</script>
+
+<script>
+  var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
   // Intégration dans une iframe (WordPress) : la page envoie sa hauteur au site parent pour éviter la double barre de défilement.
   // ?entete=non masque l'en-tête et le pied FRMT quand le site parent a déjà les siens.
   (function () {
@@ -319,7 +439,7 @@
     setInterval(signaler, 1500);
   })();
   var FORMATS = { '3S2D': '3 simples · 2 doubles', '2S1D': '2 simples · 1 double' };
-  var etat = { meta: null, champ: null, tableau: null, we: null, donnees: null };
+  var etat = { meta: null, champ: null, tableau: null, we: null, donnees: null, vue: 'resultats', convocations: null };
   var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 
@@ -345,6 +465,11 @@
     // Lien direct vers le récap imprimable : ?imprimer=tous (ou =un) et, au choix, &j=2026-12-12 pour la journée.
     var qi = new URLSearchParams(location.search);
     if (qi.has('j') && (qi.get('j') === '' || etat.meta.weekends.indexOf(qi.get('j')) >= 0)) etat.we = qi.get('j');
+    // Lien direct vers les convocations : ?vue=convocations (sans effet tant qu'elles ne sont pas publiées).
+    if (etat.meta.convocations) {
+      document.getElementById('vues').hidden = false;
+      if (qi.get('vue') === 'convocations') etat.vue = 'convocations';
+    }
     rendreFiltres();
     charger();
     if (qi.get('imprimer')) imprimer(qi.get('imprimer') === 'tous' ? tableauxDu(etat.champ).map(function (t) { return t.id; }) : [etat.tableau]);
@@ -352,6 +477,8 @@
   }).withFailureHandler(erreur).meta();
 
   function rendreFiltres() {
+    document.getElementById('filtres').hidden = etat.vue === 'convocations';
+    Array.prototype.forEach.call(document.querySelectorAll('#vues button'), function (b) { b.className = b.getAttribute('data-v') === etat.vue ? 'actif' : ''; });
     document.getElementById('championnats').innerHTML = CHAMPIONNATS.map(function (c) {
       var dispo = tableauxDu(c.id).length > 0;
       return '<button class="champ' + (c.id === etat.champ ? ' actif' : '') + '" data-c="' + c.id + '"' + (dispo ? '' : ' disabled title="Bientôt disponible"') + '>'
@@ -371,6 +498,10 @@
     }).join('') + '<button data-w="" class="' + (!etat.we ? 'actif' : '') + '">Toutes</button>';
   }
 
+  document.getElementById('vues').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.getAttribute('data-v') === etat.vue) return;
+    etat.vue = b.getAttribute('data-v'); rendreFiltres(); charger();
+  });
   document.getElementById('championnats').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var c = b.getAttribute('data-c'); if (c === etat.champ) return;
@@ -385,12 +516,27 @@
     etat.we = b.getAttribute('data-w'); rendreFiltres(); rendre();
   });
 
+  // Convocations publiées des rencontres à jouer, tous tableaux du championnat confondus.
+  function chargerConvocations(silencieux) {
+    if (!silencieux) document.getElementById('contenu').innerHTML = '<p class="vide">Chargement…</p>';
+    google.script.run.withSuccessHandler(function (s) {
+      if (etat.vue !== 'convocations') return;
+      var d = JSON.parse(s);
+      var rs = d.rencontres.filter(function (r) { return r.championnat === etat.champ; });
+      var c = CHAMPIONNATS.filter(function (x) { return x.id === etat.champ; })[0] || {};
+      document.getElementById('contenu').innerHTML = '<div class="etatMaj"><h3>Convocations</h3><span class="direct">Mis à jour à ' + esc(d.maj) + '</span></div>'
+        + (rs.length ? '<div class="puces"><button class="imprBtn" data-p="tous" id="cvPdf">🖨 Convocations (PDF)</button></div>' : '') + Convo.html(rs);
+      var b = document.getElementById('cvPdf'); if (b) b.onclick = function () { Convo.imprimer(rs, c.titre); };
+    }).withFailureHandler(function (e) { if (!silencieux && etat.vue === 'convocations') erreur(e); }).convocations();
+  }
+
   function charger(silencieux) {
+    if (etat.vue === 'convocations') { chargerConvocations(silencieux); return; }
     if (!etat.tableau) { document.getElementById('contenu').innerHTML = '<p class="vide">Aucun tableau pour ce championnat.</p>'; return; }
     if (!silencieux) document.getElementById('contenu').innerHTML = '<p class="vide">Chargement…</p>';
     var demande = etat.tableau;
     google.script.run.withSuccessHandler(function (s) {
-      if (demande !== etat.tableau) return;
+      if (demande !== etat.tableau || etat.vue !== 'resultats') return;
       etat.donnees = JSON.parse(s);
       rendre();
     }).withFailureHandler(function (e) { if (!silencieux) erreur(e); }).donneesLive(demande);
@@ -411,7 +557,7 @@
       + '<div class="eq ' + (gB ? 'gagne' : gA ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeB) + '</span><span class="pts">' + ptsB + '</span></div>';
     var bas = [];
     if (R.acquisPar && r.statut === 'en_cours') bas.push('Acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB));
-    if (r.ja) bas.push('JA ' + esc(r.ja));
+    if (r.ja || r.convoquee) bas.push('JA ' + esc(Convo.ja(r)));
     if (bas.length) h += '<div class="renc-bas">' + bas.join(' · ') + '</div>';
     var joues = r.matchs.filter(function (m) { return m.vainqueur || m.particularite; });
     if (joues.length) {
@@ -507,7 +653,6 @@
     var ids = b.getAttribute('data-p') === 'tous' ? tableauxDu(etat.champ).map(function (t) { return t.id; }) : [etat.tableau];
     imprimer(ids.filter(Boolean));
   });
-  window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
   function imprimer(ids) {
     if (!ids.length) return;
