@@ -209,6 +209,15 @@
   .vues button { flex: 1; border: 0; background: transparent; color: var(--gris); border-radius: 9px; padding: 9px 10px; font-weight: 650; font-size: 14px; cursor: pointer; }
   .vues button.actif { background: #fff; color: var(--vert-fonce); box-shadow: var(--ombre); }
 
+  /* Convocations : filtres Grade, Ville, Club */
+  .cvf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cvf label { font-size: 12px; color: var(--gris); min-width: 0; }
+  .cvf label:first-child { grid-column: 1 / -1; }
+  .cvf select { display: block; width: 100%; margin-top: 2px; font-size: 16px; height: 42px; padding: 6px 9px; }
+  @media (min-width: 640px) { .cvf { grid-template-columns: 1.6fr 1fr 1fr; } .cvf label:first-child { grid-column: auto; } }
+  .cvf-bilan { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 2px 12px; font-size: 14px; }
+  .cvf-bilan button { border: 0; background: none; padding: 5px 0; font: inherit; font-weight: 600; color: var(--vert); text-decoration: underline; cursor: pointer; text-align: left; }
+
   /* Convocations : programme par journée, puis par tableau */
   .cv-jour { margin-top: 14px; }
   .cv-jour h3 { margin: 0 2px 8px; font-size: 17px; font-weight: 750; color: var(--vert-fonce); }
@@ -366,6 +375,13 @@
     { id: 'coupe-trone', petit: 'Coupe', nom: 'Coupe du Trône', titre: 'Coupe du Trône' }
   ];
 
+  // Ville de chaque club (onglet Clubs du Sheet). Un nouveau club s'ajoute ici pour apparaître dans le filtre « Ville ».
+  var VILLES = {
+    ACSA: 'Casablanca', ASAS: 'Casablanca', CAFC: 'Casablanca', CMC: 'Casablanca', COC: 'Casablanca', OCC: 'Casablanca', RUC: 'Casablanca', 'USM/TCC': 'Casablanca',
+    'ONEE RABAT': 'Rabat', RIAD: 'Rabat', SM: 'Rabat', USCM: 'Rabat', WIFAQ: 'Rabat',
+    RTCMA: 'Marrakech', TSCM: 'Marrakech', RTCA: 'Agadir', RTCMO: 'Mohammedia', TCM: 'Meknès', TCMT: 'Tanger', TCR: 'Taroudant', TTC: 'Taroudant'
+  };
+
   var Convo = (function () {
     var JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
     var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -421,24 +437,105 @@
       }).join('');
     }
 
+    // ---- Filtres Grade, Ville, Club ----------------------------------------
+    // f = { grade, ville, club, ext }. Ville et club = le lieu où la rencontre se joue.
+    // ext : avec un club choisi, ajoute ses rencontres à l'extérieur.
+    function nouveauFiltre() { return { grade: '', ville: '', club: '', ext: false }; }
+    function lieuDe(r) { return r.lieu; }
+    function clubDe(equipe) { return String(equipe).replace(/\s*\([A-Z]\)$/, ''); }
+    function gradeDe(r) { return r.nomTableau.replace(/\s*(Dames|Messieurs)\s*$/i, ''); }
+    function actif(f) { return !!(f.grade || f.ville || f.club); }
+    function joueDehors(r, f, lieu) { return lieu(r) !== f.club && (clubDe(r.equipeA) === f.club || clubDe(r.equipeB) === f.club); }
+    function duGrade(rs, f) { return rs.filter(function (r) { return !f.grade || f.grade === 't:' + r.tableau || f.grade === 'g:' + gradeDe(r); }); }
+
+    /** Rencontres qui correspondent aux filtres. lieu(r) : où se joue la rencontre (par défaut, le lieu enregistré). */
+    function filtrer(rs, f, lieu) {
+      lieu = lieu || lieuDe;
+      return duGrade(rs, f).filter(function (r) {
+        if (f.club) return lieu(r) === f.club || (f.ext && joueDehors(r, f, lieu));
+        return !f.ville || VILLES[lieu(r)] === f.ville;
+      });
+    }
+
+    /** « Grade 3 Dames · Rabat » ou « Grade 3 Dames · USCM », pour le titre du PDF. */
+    function libelleFiltre(rs, f) {
+      var t = rs.filter(function (r) { return 't:' + r.tableau === f.grade; })[0];
+      return [f.grade ? (t ? t.nomTableau : f.grade.slice(2)) : '', f.club || f.ville].filter(String).join(' · ');
+    }
+
+    /** Barre de filtres avec le nombre de rencontres affichées. rs = toutes les rencontres, avant filtre. */
+    function barreFiltres(rs, f, lieu) {
+      lieu = lieu || lieuDe;
+      var tabs = [], grades = [], villes = [], clubs = [];
+      function ajouter(l, x) { if (x && l.indexOf(x) < 0) l.push(x); }
+      rs.forEach(function (r) {
+        if (!tabs.some(function (t) { return t.id === r.tableau; })) tabs.push({ id: r.tableau, nom: r.nomTableau });
+        ajouter(grades, gradeDe(r)); ajouter(villes, VILLES[lieu(r)]);
+        [lieu(r), clubDe(r.equipeA), clubDe(r.equipeB)].forEach(function (c) { if (!f.ville || VILLES[c] === f.ville) ajouter(clubs, c); });
+      });
+      // Un choix reste dans la liste même si ses rencontres viennent de commencer.
+      ajouter(villes, f.ville); ajouter(clubs, f.club);
+      if (f.grade.indexOf('g:') === 0) ajouter(grades, f.grade.slice(2));
+      function option(v, txt, choisi) { return '<option value="' + esc(v) + '"' + (v === choisi ? ' selected' : '') + '>' + esc(txt) + '</option>'; }
+      function liste(l, choisi) { return l.sort(function (a, b) { return a.localeCompare(b, 'fr'); }).map(function (x) { return option(x, x, choisi); }).join(''); }
+      // « Grade 1 (Dames et Messieurs) » n'est proposé que si les deux tableaux sont là.
+      var doubles = grades.filter(function (g) { return f.grade === 'g:' + g || tabs.filter(function (t) { return gradeDe({ nomTableau: t.nom }) === g; }).length > 1; }).sort();
+      var n = filtrer(rs, f, lieu).length, dehors = f.club ? duGrade(rs, f).filter(function (r) { return joueDehors(r, f, lieu); }).length : 0;
+      var ou = f.club ? (f.ext ? ' de ' : ' à ') + f.club : f.ville ? ' à ' + f.ville : '';
+      return '<div class="cvf"><label>Grade<select data-f="grade"><option value="">Tous les grades</option>'
+        + doubles.map(function (g) { return option('g:' + g, g + ' (Dames et Messieurs)', f.grade); }).join('')
+        + tabs.map(function (t) { return option('t:' + t.id, t.nom, f.grade); }).join('') + '</select></label>'
+        + '<label>Ville<select data-f="ville"><option value="">Toutes les villes</option>' + liste(villes, f.ville) + '</select></label>'
+        + '<label>Club<select data-f="club"><option value="">Tous les clubs</option>' + liste(clubs, f.club) + '</select></label></div>'
+        + '<div class="cvf-bilan"><b>' + (n ? n + ' rencontre' + (n > 1 ? 's' : '') : 'Aucune rencontre') + esc(ou) + '</b>'
+        + (dehors ? '<button type="button" data-f-ext>' + (f.ext ? 'Seulement celles jouées à ' + esc(f.club) : dehors > 1 ? 'Ajouter ses ' + dehors + ' rencontres à l\'extérieur' : 'Ajouter sa rencontre à l\'extérieur') + '</button>' : '')
+        + (actif(f) ? '<button type="button" data-f-raz>Effacer les filtres</button>' : '') + '</div>';
+    }
+
+    /** Branche la barre dessinée dans bloc ; changer() redessine la page. */
+    function brancherFiltres(bloc, f, changer) {
+      function apres(selecteur) { changer(); var e = document.querySelector(selecteur); if (e) e.focus({ preventScroll: true }); }
+      Array.prototype.forEach.call(bloc.querySelectorAll('[data-f]'), function (s) {
+        s.onchange = function () {
+          var k = s.getAttribute('data-f'); f[k] = s.value;
+          if (k === 'ville' && f.club && f.ville && VILLES[f.club] !== f.ville) f.club = '';
+          if (!f.club || k === 'club') f.ext = false;
+          apres('[data-f="' + k + '"]');
+        };
+      });
+      var ext = bloc.querySelector('[data-f-ext]'), raz = bloc.querySelector('[data-f-raz]');
+      if (ext) ext.onclick = function () { f.ext = !f.ext; apres('[data-f-ext]'); };
+      if (raz) raz.onclick = function () { var v = nouveauFiltre(); for (var k in v) f[k] = v[k]; apres('[data-f="grade"]'); };
+    }
+
+    /** Page complète dans bloc : filtres, bouton PDF (ce qui est affiché) et programme. Même rendu pour le live et l'aperçu. */
+    function page(bloc, rs, titre, f) {
+      if (!rs.length) { bloc.innerHTML = html(rs); return; }
+      var vus = filtrer(rs, f);
+      bloc.innerHTML = barreFiltres(rs, f) + (vus.length ? '<div class="puces"><button type="button" class="imprBtn" data-p="tous">🖨 ' + (actif(f) ? 'Cette sélection (PDF)' : 'Convocations (PDF)') + '</button></div>' + html(vus)
+        : '<p class="vide">Aucune convocation pour ce choix.</p>');
+      brancherFiltres(bloc, f, function () { page(bloc, rs, titre, f); });
+      var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(vus, titre, libelleFiltre(rs, f)); };
+    }
+
     /** Fenêtre d'impression (« Enregistrer en PDF ») avec l'en-tête FRMT. La page doit contenir #impression. */
-    function imprimer(rs, titre) {
+    function imprimer(rs, titre, filtre) {
       var n = new Date();
       document.getElementById('impression').innerHTML = '<div class="pr-entete"><img src="logo.png" alt=""><div><div class="pr-fed">Fédération Royale Marocaine de Tennis</div>'
-        + '<div class="pr-titre">' + esc(titre || '') + '</div><div class="pr-sous">Convocations</div></div>'
+        + '<div class="pr-titre">' + esc(titre || '') + '</div><div class="pr-sous">Convocations' + (filtre ? ' · ' + esc(filtre) : '') + '</div></div>'
         + '<div class="pr-edite">Édité le ' + n.toLocaleDateString('fr-FR') + ' à ' + ('0' + n.getHours()).slice(-2) + 'h' + ('0' + n.getMinutes()).slice(-2) + '</div></div>' + html(rs);
       document.body.classList.add('impr');
       setTimeout(function () { window.print(); }, 400);
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { html: html, imprimer: imprimer, ja: ja, titreJournee: titreJournee };
+    return { page: page, ja: ja, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
 <script>
   var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
-  var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false, conv: null, modifs: {}, convJ: '' };
+  var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false, conv: null, modifs: {}, convJ: '', filtre: Convo.nouveauFiltre(), filtreApercu: Convo.nouveauFiltre() };
   var app = document.getElementById('app');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -517,6 +614,8 @@
     if (!Object.keys(m).length) delete etat.modifs[r.id];
   }
   function clubHote(r) { var c = String(r.equipeA).replace(/\s*\([A-Z]\)$/, ''); return etat.conv.clubs.indexOf(c) >= 0 ? c : ''; }
+  // Lieu affiché dans la ligne : saisi, ou club qui reçoit tant que rien n'est saisi.
+  function lieuPrevu(r) { return valeur(r, 'lieu') || (valeur(r, 'date') || valeur(r, 'heure') ? '' : clubHote(r)); }
   function cleJournee(r) { return r.phase === 'finale' ? 'finale' : r.we; }
 
   function recevoirConvocations(s) {
@@ -540,7 +639,8 @@
     if (journees.indexOf(etat.convJ) < 0) etat.convJ = journees[0];
     var pretes = d.rencontres.filter(function (r) { return r.affichee; }).length;
     var rs = d.rencontres.filter(function (r) { return cleJournee(r) === etat.convJ; }), tabs = [];
-    rs.forEach(function (r) { var t = tabs.filter(function (x) { return x.id === r.tableau; })[0]; if (!t) tabs.push(t = { id: r.tableau, nom: r.nomTableau, rs: [] }); t.rs.push(r); });
+    var vus = Convo.filtrer(rs, etat.filtre, lieuPrevu);
+    vus.forEach(function (r) { var t = tabs.filter(function (x) { return x.id === r.tableau; })[0]; if (!t) tabs.push(t = { id: r.tableau, nom: r.nomTableau, rs: [] }); t.rs.push(r); });
 
     document.getElementById('sousTitre').textContent = 'Convocations des rencontres à jouer';
     app.innerHTML = ongletsAdmin('convocations')
@@ -552,6 +652,7 @@
       + (journees.length ? '<div class="barre"><select id="cvJ">' + journees.map(function (c) {
         return '<option value="' + esc(c) + '"' + (c === etat.convJ ? ' selected' : '') + '>' + esc(compte[c].titre) + ' — ' + compte[c].n + ' rencontre' + (compte[c].n > 1 ? 's' : '') + ' à jouer</option>';
       }).join('') + '</select></div>' : '<p class="vide">Toutes les rencontres sont jouées.</p>')
+      + (rs.length ? '<div id="cvFiltres">' + Convo.barreFiltres(rs, etat.filtre, lieuPrevu) + '</div>' : '')
       + '<fieldset id="cvForm">' + tabs.map(function (t) {
         return '<div class="carte"><h3 class="cvTitre">' + esc(t.nom) + '</h3>' + t.rs.map(ligneConvocation).join('') + '</div>';
       }).join('') + '</fieldset>'
@@ -559,6 +660,7 @@
 
     brancherOnglets('convocations');
     var j = document.getElementById('cvJ'); if (j) j.onchange = function () { etat.convJ = j.value; ecranConvocations(); };
+    var fl = document.getElementById('cvFiltres'); if (fl) Convo.brancherFiltres(fl, etat.filtre, function () { var y = window.pageYOffset; ecranConvocations(); window.scrollTo(0, y); });
     document.getElementById('cvApercu').onclick = apercuConvocations;
     document.getElementById('cvPublier').onclick = function () { publier(!d.publiees, pretes); };
     document.getElementById('cvEnregistrer').onclick = enregistrerConvocations;
@@ -580,7 +682,7 @@
   }
 
   function ligneConvocation(r) {
-    var lieu = valeur(r, 'lieu') || (valeur(r, 'date') || valeur(r, 'heure') ? '' : clubHote(r)), ja = valeur(r, 'ja');
+    var lieu = lieuPrevu(r), ja = valeur(r, 'ja');
     var h = /^(\d{1,2})h(\d{2})$/.exec(valeur(r, 'heure') || '');
     var clubs = etat.conv.clubs.slice(); if (lieu && clubs.indexOf(lieu) < 0) clubs.unshift(lieu);
     var jas = etat.conv.officiels.slice().sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
@@ -638,12 +740,12 @@
     app.innerHTML = '<div class="actions"><button type="button" class="btn secondaire" id="cvRetour">← Retour à la saisie</button></div>'
       + '<p class="ok">Aperçu : ' + (etat.conv.publiees ? 'ce que le public voit sur le live.' : 'ce que le public verra quand vous aurez publié.') + '</p>'
       + (champs.map(function (x, i) {
-        return '<div class="titreChamp"><h2>' + esc(x.c.titre) + '</h2></div><div class="puces"><button type="button" class="imprBtn" data-p="tous" data-i="' + i + '">🖨 Convocations (PDF)</button></div>' + Convo.html(x.rs);
+        return '<div class="titreChamp"><h2>' + esc(x.c.titre) + '</h2></div><div data-i="' + i + '"></div>';
       }).join('') || '<p class="vide">Aucune convocation complète pour le moment.</p>');
     window.scrollTo(0, 0);
     document.getElementById('cvRetour').onclick = function () { ecranConvocations(); window.scrollTo(0, 0); };
-    Array.prototype.forEach.call(app.querySelectorAll('[data-i]'), function (b) {
-      b.onclick = function () { var x = champs[Number(b.getAttribute('data-i'))]; Convo.imprimer(x.rs, x.c.titre); };
+    Array.prototype.forEach.call(app.querySelectorAll('[data-i]'), function (bloc) {
+      var x = champs[Number(bloc.getAttribute('data-i'))]; Convo.page(bloc, x.rs, x.c.titre, etat.filtreApercu);
     });
   }
 
