@@ -652,6 +652,7 @@
       + (journees.length ? '<div class="barre"><select id="cvJ">' + journees.map(function (c) {
         return '<option value="' + esc(c) + '"' + (c === etat.convJ ? ' selected' : '') + '>' + esc(compte[c].titre) + ' — ' + compte[c].n + ' rencontre' + (compte[c].n > 1 ? 's' : '') + ' à jouer</option>';
       }).join('') + '</select></div>' : '<p class="vide">Toutes les rencontres sont jouées.</p>')
+      + (d.dispos && d.dispos.inconnus.length ? '<p class="erreur">Onglet Dispos : ' + esc(d.dispos.inconnus.join(', ')) + ' — nom introuvable dans l\'onglet Officiels, donc absent des listes. Écrivez-le de la même façon dans les deux onglets, puis rechargez la page.</p>' : '')
       + (rs.length ? '<div id="cvFiltres">' + Convo.barreFiltres(rs, etat.filtre, lieuPrevu) + '</div>' : '')
       + '<fieldset id="cvForm">' + tabs.map(function (t) {
         return '<div class="carte"><h3 class="cvTitre">' + esc(t.nom) + '</h3>' + t.rs.map(ligneConvocation).join('') + '</div>';
@@ -673,6 +674,8 @@
           // Le club qui reçoit est proposé : il est enregistré avec la première information saisie.
           var lieu = bloc.querySelector('[data-k="lieu"]');
           if (k !== 'lieu' && !valeur(r, 'lieu') && lieu.value) modifier(r, 'lieu', lieu.value);
+          // Autre jour : autres juges-arbitres disponibles.
+          if (k === 'date') { bloc.querySelector('[data-k="ja"]').innerHTML = optionsJA(r); bloc.querySelector('.cvTitreJA').textContent = titreJA(r); }
           repere(bloc, r); barre('');
         };
       });
@@ -681,29 +684,50 @@
     barre('');
   }
 
+  // Noms des JA disponibles le jour de la rencontre (sans date : le week-end de la journée), d'après l'onglet Dispos.
+  // null si aucune case n'est cochée pour ce jour : on ne sait pas, donc on montre tout le monde.
+  function disponibles(r) {
+    var jour = valeur(r, 'date') || r.we, noms = [];
+    if (!etat.conv.dispos || !jour) return null;
+    etat.conv.dispos.periodes.forEach(function (p) { if (p.debut <= jour && jour <= p.fin) noms = noms.concat(p.noms); });
+    return noms.length ? noms : null;
+  }
+  function jaIndisponible(r) { var d = disponibles(r), ja = valeur(r, 'ja'); return !!(d && ja && d.indexOf(ja) < 0); }
+  function optionsJA(r) {
+    var d = disponibles(r), ja = valeur(r, 'ja');
+    var jas = etat.conv.officiels.filter(function (o) { return !d || d.indexOf(o.nom) >= 0; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
+    // Le JA déjà choisi reste visible, même s'il n'est pas disponible.
+    if (ja && !jas.some(function (o) { return o.nom === ja; })) jas.unshift(etat.conv.officiels.filter(function (o) { return o.nom === ja; })[0] || { nom: ja, grade: r.jaGrade });
+    return '<option value="">TBC (à désigner)</option>' + jas.map(function (o) {
+      return '<option value="' + esc(o.nom) + '"' + (o.nom === ja ? ' selected' : '') + '>' + esc(o.nom) + (o.grade ? ' - ' + esc(o.grade) : '') + (o.nom === ja && jaIndisponible(r) ? ' (non disponible)' : '') + '</option>';
+    }).join('');
+  }
+  function titreJA(r) {
+    if (!etat.conv.dispos) return 'Juge-arbitre';
+    var d = disponibles(r); if (!d) return 'Juge-arbitre · dispos non renseignées ce jour : liste complète';
+    var n = etat.conv.officiels.filter(function (o) { return d.indexOf(o.nom) >= 0; }).length;
+    return 'Juge-arbitre · ' + n + ' disponible' + (n > 1 ? 's' : '');
+  }
+
   function ligneConvocation(r) {
-    var lieu = lieuPrevu(r), ja = valeur(r, 'ja');
+    var lieu = lieuPrevu(r);
     var h = /^(\d{1,2})h(\d{2})$/.exec(valeur(r, 'heure') || '');
     var clubs = etat.conv.clubs.slice(); if (lieu && clubs.indexOf(lieu) < 0) clubs.unshift(lieu);
-    var jas = etat.conv.officiels.slice().sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
-    if (ja && !jas.some(function (o) { return o.nom === ja; })) jas.unshift({ nom: ja, grade: r.jaGrade });
     return '<div class="cvLigne" data-id="' + esc(r.id) + '"><div class="cvNom"><b>' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + '</b> <span class="discret">' + esc(r.poule ? 'Poule ' + r.poule : r.tour)
       + (r.statut === 'reportee' ? ' · Reportée' : '') + '</span><span class="cvRepere"></span></div><div class="cvChamps">'
       + '<label>Date<input type="date" data-k="date" value="' + esc(valeur(r, 'date')) + '"></label>'
       + '<label>Heure<input type="time" data-k="heure" value="' + (h ? ('0' + h[1]).slice(-2) + ':' + h[2] : '') + '"></label>'
       + '<label>Lieu<select data-k="lieu"><option value="">—</option>' + clubs.map(function (c) { return '<option' + (c === lieu ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>'
-      + '<label>Juge-arbitre<select data-k="ja"><option value="">TBC (à désigner)</option>' + jas.map(function (o) {
-        return '<option value="' + esc(o.nom) + '"' + (o.nom === ja ? ' selected' : '') + '>' + esc(o.nom) + (o.grade ? ' - ' + esc(o.grade) : '') + '</option>';
-      }).join('') + '</select></label></div></div>';
+      + '<label><span class="cvTitreJA">' + esc(titreJA(r)) + '</span><select data-k="ja">' + optionsJA(r) + '</select></label></div></div>';
   }
 
   // Ce qui manque pour que la convocation soit complète.
   function repere(bloc, r) {
     var e = bloc.querySelector('.cvRepere');
     var manque = Object.keys(CHAMPS).filter(function (k) { return !valeur(r, k); });
-    var vide = !valeur(r, 'date') && !valeur(r, 'heure');
-    e.className = 'cvRepere ' + (manque.length ? (vide ? '' : 'manque') : 'pret');
-    e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC');
+    var vide = !valeur(r, 'date') && !valeur(r, 'heure'), indispo = jaIndisponible(r);
+    e.className = 'cvRepere ' + (indispo ? 'manque' : manque.length ? (vide ? '' : 'manque') : 'pret');
+    e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC') + (indispo ? ' · JA non disponible' : '');
   }
 
   function barre(txt, cls) {
