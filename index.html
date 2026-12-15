@@ -242,6 +242,13 @@
     .cv-ja::before { content: "JA : "; color: var(--gris); font-weight: 400; }
   }
 
+  /* État des désignations (administration) */
+  .ds th, .ds td { text-align: right; padding: 8px 10px; font-variant-numeric: tabular-nums; }
+  .ds td { white-space: nowrap; }
+  .ds th:first-child, .ds td:first-child { text-align: left; white-space: normal; font-weight: 650; }
+  .ds .zero td { color: var(--ambre); }
+  @media screen and (max-width: 759px) { .ds .opt { display: none; } .ds th, .ds td { padding: 8px 6px; font-size: 13px; } .ds th { font-size: 11px; } }
+
   /* Bouton Imprimer */
   .puces button.imprBtn[data-p="tous"] { background: var(--vert-clair); border-color: #cfe5d6; color: var(--vert-fonce); font-weight: 650; }
   .puces button.imprBtn:disabled { opacity: .5; cursor: wait; }
@@ -277,6 +284,9 @@
     #impression .cv-renc { width: 29%; }
     #impression .cv-lieu { width: 12%; }
     #impression .cv-ja { white-space: nowrap; }
+    #impression .ds th { font-size: 7.5pt; padding: 3px 6px; }
+    #impression .ds td { font-size: 9pt; padding: 3.5px 6px; }
+    #impression .ds tr { break-inside: avoid; }
 
     .pr-tab.saut { break-before: page; page-break-before: always; }
     .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
@@ -501,18 +511,20 @@
       var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(vus, titre, libelleFiltre(rs, f)); };
     }
 
+    function imprimer(rs, titre, filtre) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(rs)); }
+
     /** Fenêtre d'impression (« Enregistrer en PDF ») avec l'en-tête FRMT. La page doit contenir #impression. */
-    function imprimer(rs, titre, filtre) {
+    function imprimerHtml(titre, sous, corps) {
       var n = new Date();
       document.getElementById('impression').innerHTML = '<div class="pr-entete"><img src="logo.png" alt=""><div><div class="pr-fed">Fédération Royale Marocaine de Tennis</div>'
-        + '<div class="pr-titre">' + esc(titre || '') + '</div><div class="pr-sous">Convocations' + (filtre ? ' · ' + esc(filtre) : '') + '</div></div>'
-        + '<div class="pr-edite">Édité le ' + n.toLocaleDateString('fr-FR') + ' à ' + ('0' + n.getHours()).slice(-2) + 'h' + ('0' + n.getMinutes()).slice(-2) + '</div></div>' + html(rs);
+        + '<div class="pr-titre">' + esc(titre || '') + '</div><div class="pr-sous">' + esc(sous) + '</div></div>'
+        + '<div class="pr-edite">Édité le ' + n.toLocaleDateString('fr-FR') + ' à ' + ('0' + n.getHours()).slice(-2) + 'h' + ('0' + n.getMinutes()).slice(-2) + '</div></div>' + corps;
       document.body.classList.add('impr');
       setTimeout(function () { window.print(); }, 400);
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, ja: ja, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
