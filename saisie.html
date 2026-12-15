@@ -287,6 +287,8 @@
     #impression .ds th { font-size: 7.5pt; padding: 3px 6px; }
     #impression .ds td { font-size: 9pt; padding: 3.5px 6px; }
     #impression .ds tr { break-inside: avoid; }
+    #impression .dsRecap td:nth-child(-n+5), #impression .dsRecap th:nth-child(-n+5) { text-align: left; }
+    #impression .dsRecap .dsJour { background: #eef4f0; font-weight: 700; color: var(--vert-fonce); }
 
     .pr-tab.saut { break-before: page; page-break-before: always; }
     .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
@@ -346,6 +348,11 @@
     .dsDetail td { background: #f6f9f7; text-align: left !important; font-size: 13px; font-weight: 400 !important; white-space: normal; }
     .dsDetail div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; }
     .dsDetail div > b { white-space: nowrap; }
+    .dsR { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+    .dsR select { grid-column: 1 / -1; grid-row: 2; width: 100%; min-width: 0; font: inherit; font-size: 16px; height: 42px; padding: 6px 9px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; }
+    .dsM { text-align: right; white-space: nowrap; }
+    .dsM small { display: block; font-size: 12px; color: var(--ambre); white-space: normal; }
+    @media (min-width: 760px) { .dsR { grid-template-columns: 1.2fr 1.5fr 9em; } .dsR select { grid-column: 2; grid-row: 1; } }
     /* Convocations */
     #cvForm { border: 0; padding: 0; margin: 0; min-width: 0; }
     .cvEtat { border-left: 4px solid var(--ambre); }
@@ -733,7 +740,7 @@
 
 <script>
   var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
-  var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false, conv: null, modifs: {}, convJ: '', filtre: Convo.nouveauFiltre(), filtreApercu: Convo.nouveauFiltre(), eq: null, prop: null, region: '' };
+  var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false, conv: null, modifs: {}, convJ: '', filtre: Convo.nouveauFiltre(), filtreApercu: Convo.nouveauFiltre(), eq: null, prop: null, region: '', ecran: '', dsVue: 'ja' };
   var app = document.getElementById('app');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -834,7 +841,7 @@
   }
 
   function ecranConvocations() {
-    etat.eq = null;
+    etat.eq = null; etat.ecran = 'convocations';
     var d = etat.conv, journees = [], compte = {};
     d.rencontres.forEach(function (r) { var c = cleJournee(r); if (!compte[c]) { compte[c] = { n: 0, titre: Convo.titreJournee(r) }; journees.push(c); } compte[c].n++; });
     journees.sort(function (a, b) { return a === 'finale' ? 1 : b === 'finale' ? -1 : a < b ? -1 : 1; });
@@ -899,9 +906,10 @@
     return etat.conv.dispos ? Equite.disponibles(etat.conv.dispos.periodes, valeur(r, 'date') || r.we) : null;
   }
   function jaIndisponible(r) { var d = disponibles(r), ja = valeur(r, 'ja'); return !!(d && ja && d.indexOf(ja) < 0); }
-  function optionsJA(r) {
+  // tous : ajoute, à la fin, les JA dont la case n'est pas cochée (un remplaçant n'avait pas forcément répondu).
+  function optionsJA(r, tous) {
     var d = disponibles(r), ja = valeur(r, 'ja');
-    var jas = etat.conv.officiels.filter(function (o) { return !d || d.indexOf(o.nom) >= 0; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
+    var jas = etat.conv.officiels.filter(function (o) { return tous || !d || d.indexOf(o.nom) >= 0; }).sort(function (a, b) { return a.nom < b.nom ? -1 : 1; });
     // Le JA déjà choisi reste visible, même s'il n'est pas disponible.
     if (ja && !jas.some(function (o) { return o.nom === ja; })) jas.unshift(etat.conv.officiels.filter(function (o) { return o.nom === ja; })[0] || { nom: ja, grade: r.jaGrade });
     function option(o, plus) {
@@ -910,13 +918,13 @@
     var h = '<option value="">TBC (à désigner)</option>', e = equite();
     if (!e) return h + jas.map(function (o) { return option(o); }).join('');
     // Les moins payés (par week-end disponible) d'abord : région du club, autres villes, puis JA déjà pris ailleurs ce jour-là.
-    var x = e.ctx.rencontres.filter(function (y) { return y.id === r.id; })[0], reg = Equite.region(x.ville), groupes = [[], [], []];
+    var x = e.ctx.rencontres.filter(function (y) { return y.id === r.id; })[0], reg = Equite.region(x.ville), groupes = [[], [], [], []];
     function gains(o) { return e.bilan.par[Equite.cle(o.nom)] || { total: 0, moyenne: 0, region: '', ville: '' }; }
     jas.sort(function (a, b) { return gains(a).moyenne - gains(b).moyenne || (a.nom < b.nom ? -1 : 1); }).forEach(function (o) {
       var g = gains(o), club = Equite.ailleurs(e.ctx, o.nom, x), autre = g.region !== reg;
-      groupes[club ? 2 : autre ? 1 : 0].push(option(o, ' · ' + dh(g.total) + (club ? ' · ' + esc(club) : autre ? ' · ' + esc(g.ville) : '')));
+      groupes[club ? 2 : d && d.indexOf(o.nom) < 0 && o.nom !== ja ? 3 : autre ? 1 : 0].push(option(o, ' · ' + dh(g.total) + (club ? ' · ' + esc(club) : autre ? ' · ' + esc(g.ville) : '')));
     });
-    return h + ['Dans la région, les moins payés d\'abord', 'Autres villes', 'Déjà dans un autre club ce jour'].map(function (t, i) {
+    return h + ['Dans la région, les moins payés d\'abord', 'Autres villes', 'Déjà dans un autre club ce jour', 'Pas cochés dans Dispos'].map(function (t, i) {
       return groupes[i].length ? '<optgroup label="' + t + '">' + groupes[i].join('') + '</optgroup>' : '';
     }).join('');
   }
@@ -935,7 +943,7 @@
           equipeA: r.equipeA, equipeB: r.equipeB, forfait: false, jouee: false, reportee: r.statut === 'reportee' && v('date') === r.date };
       }).concat(g.jouees.map(function (r) {
         var club = r.lieu || clubHote(r);
-        return { id: r.id, tableau: r.tableau, we: r.we, date: r.date, heure: r.heure, club: club, ville: VILLES[club] || '', ja: r.ja,
+        return { id: r.id, tableau: r.tableau, we: r.we, date: r.date, heure: r.heure, club: club, ville: VILLES[club] || '', ja: saisie ? valeur(r, 'ja') : r.ja,
           equipeA: r.equipeA, equipeB: r.equipeB, forfait: r.forfait, jouee: true, reportee: false };
       })) };
   }
@@ -944,7 +952,7 @@
     if (!etat.conv.designations) return null;
     if (!etat.eq) {
       var ctx = contexteEquite(true), jusqua = '';
-      etat.conv.rencontres.forEach(function (r) {
+      etat.conv.rencontres.concat(etat.conv.designations.jouees).forEach(function (r) {
         var j = cleJournee(r) === etat.convJ && (valeur(r, 'date') || r.we), k = j ? Equite.periode(ctx, j) : '';
         if (k > jusqua) jusqua = k;
       });
@@ -997,13 +1005,84 @@
   }
 
   // ---- Administration : état des désignations (jamais public) ---------------
+  function vuesDesignations() {
+    return '<div class="puces">' + [['ja', 'Par juge-arbitre'], ['rencontres', 'Par rencontre']].map(function (v) {
+      return '<button type="button" class="puce' + (etat.dsVue === v[0] ? ' actif' : '') + '" data-vue="' + v[0] + '">' + v[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function choixRegion() {
+    return '<select id="dsRegion"><option value="">Toutes les régions</option>' + Equite.REGIONS.map(function (r) { return '<option' + (r.nom === etat.region ? ' selected' : '') + '>' + esc(r.nom) + '</option>'; }).join('') + '</select>';
+  }
+  function brancherDesignations() {
+    brancherOnglets('designations');
+    document.getElementById('dsRegion').onchange = function (e) { etat.region = e.target.value.indexOf('Toutes') === 0 ? '' : e.target.value; ecranDesignations(); };
+    Array.prototype.forEach.call(app.querySelectorAll('[data-vue]'), function (b) { b.onclick = function () { etat.dsVue = b.getAttribute('data-vue'); ecranDesignations(); }; });
+  }
+
+  // Toutes les rencontres d'une journée, jouées ou non : le juge-arbitre peut être remplacé à tout moment.
+  function ecranDesignationsRencontres() {
+    var d = etat.conv, toutes = d.rencontres.concat(d.designations.jouees), titres = {}, journees = [], parId = {};
+    toutes.forEach(function (r) { var c = cleJournee(r); parId[r.id] = r; if (!titres[c]) { titres[c] = Convo.titreJournee(r); journees.push(c); } });
+    journees.sort(function (a, b) { return a === 'finale' ? 1 : b === 'finale' ? -1 : a < b ? -1 : 1; });
+    if (journees.indexOf(etat.convJ) < 0) etat.convJ = journees[0];
+    etat.eq = null;
+    var e = equite(), jours = {}, total = 0, sans = 0, n = 0;
+    e.ctx.rencontres.forEach(function (x) {
+      if (cleJournee(parId[x.id]) !== etat.convJ || (etat.region && Equite.region(x.ville) !== etat.region)) return;
+      var j = e.bilan.par[Equite.cle(x.ja)];
+      x.montant = j && !x.reportee ? Equite.montant(e.ctx, x, j.grade) : 0; x.grade = j ? j.grade : '';
+      total += x.montant; n++; if (!x.ja) sans++;
+      (jours[x.date || '9'] = jours[x.date || '9'] || []).push(x);
+    });
+    var cles = Object.keys(jours).sort();
+    cles.forEach(function (k) { jours[k].sort(function (a, b) { var p = a.club + a.heure + a.tableau, q = b.club + b.heure + b.tableau; return p < q ? -1 : p > q ? 1 : 0; }); });
+    function jour(k) { return k === '9' ? 'Date non saisie' : Convo.jourLong(k); }
+    function nomJA(x) { return x.ja ? esc(x.ja) + (x.grade ? '\u00a0-\u00a0' + esc(x.grade) : '') : 'TBC'; }
+    app.innerHTML = ongletsAdmin('designations') + vuesDesignations()
+      + '<div class="barre"><select id="dsJ">' + journees.map(function (c) { return '<option value="' + esc(c) + '"' + (c === etat.convJ ? ' selected' : '') + '>' + esc(titres[c]) + '</option>'; }).join('') + '</select>' + choixRegion() + '</div>'
+      + '<p class="discret">Un empêchement ? Choisissez le remplaçant, puis enregistrez. L\'état des gains est recalculé, et le nom change aussi sur le live si la rencontre y est affichée.</p>'
+      + (d.designations.jaModifiable ? '' : '<p class="erreur">Pour changer le juge-arbitre d\'une rencontre jouée, collez la dernière version de Code.gs dans Apps Script.</p>')
+      + '<div class="puces"><button type="button" class="imprBtn" data-p="tous" id="dsPdf">🖨 Récapitulatif de la journée (PDF)</button></div>'
+      + '<p><b>' + n + ' rencontre' + (n > 1 ? 's' : '') + ' · ' + dh(total) + '</b>' + (sans ? ' <span class="cvRepere manque">· ' + sans + ' sans juge-arbitre</span>' : '') + '</p>'
+      + '<fieldset id="cvForm">' + cles.map(function (k) {
+        return '<div class="carte"><h3 class="cvTitre">' + esc(jour(k)) + '</h3>' + jours[k].map(function (x) {
+          var r = parId[x.id];
+          return '<div class="cvLigne dsR" data-id="' + esc(x.id) + '"><div><b>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + '</b><div class="discret">' + esc([x.tableau, x.club, x.heure, x.jouee ? '' : 'à venir'].filter(String).join(' · ')) + (x.forfait ? ' · forfait (50 %)' : '') + '</div></div>'
+            + '<select aria-label="Juge-arbitre"' + (x.jouee && !d.designations.jaModifiable ? ' disabled' : '') + '>' + optionsJA(r, true) + '</select>'
+            + '<div class="dsM"><b>' + (x.ja ? dh(x.montant) : '—') + '</b>' + (valeur(r, 'ja') !== r.ja ? '<small>● avant : ' + esc(r.ja || 'TBC') + '</small>' : '') + '</div></div>';
+        }).join('') + '</div>';
+      }).join('') + '</fieldset>'
+      + '<div class="cvBarre"><span id="cvInfo"></span><button type="button" class="btn" id="cvEnregistrer">Enregistrer</button></div>';
+    brancherDesignations();
+    document.getElementById('dsJ').onchange = function (ev) { etat.convJ = ev.target.value; ecranDesignations(); };
+    document.getElementById('cvEnregistrer').onclick = enregistrerConvocations;
+    document.getElementById('dsPdf').onclick = function () {
+      if (nbModifs()) { barre('Enregistrez d\'abord vos modifications.', 'rate'); return; }
+      Convo.imprimerHtml('Récapitulatif des désignations', titres[etat.convJ] + ' · ' + (etat.region || 'Toutes les régions') + ' · Total ' + dh(total),
+        '<table class="ds dsRecap"><tr><th>Juge-arbitre</th><th>Rencontre</th><th>Tableau</th><th>Lieu</th><th>Heure</th><th>Honoraires</th></tr>' + cles.map(function (k) {
+          return '<tr><td colspan="6" class="dsJour">' + esc(jour(k)) + '</td></tr>' + jours[k].map(function (x) {
+            return '<tr><td>' + nomJA(x) + '</td><td>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + (x.forfait ? ' (forfait)' : '') + '</td><td>' + esc(x.tableau) + '</td><td>' + esc(x.club) + '</td><td>' + esc(x.heure) + '</td><td>' + (x.ja ? dh(x.montant) : '—') + '</td></tr>';
+          }).join('');
+        }).join('') + '</table>');
+    };
+    Array.prototype.forEach.call(app.querySelectorAll('.dsR select'), function (s) {
+      s.onchange = function () {
+        modifier(parId[s.parentNode.getAttribute('data-id')], 'ja', s.value);
+        var y = window.pageYOffset; ecranDesignations(); window.scrollTo(0, y);
+      };
+    });
+    barre('');
+  }
+
   function ecranDesignations() {
     document.getElementById('sousTitre').textContent = 'Désignations et honoraires des juges-arbitres';
     document.getElementById('score').innerHTML = '';
+    etat.eq = null; etat.ecran = 'designations';
     if (!etat.conv.designations) {
       app.innerHTML = ongletsAdmin('designations') + '<p class="erreur">Cet onglet a besoin de la dernière version de Code.gs. Recollez-la dans Apps Script, déployez une nouvelle version, puis rechargez la page.</p>';
       brancherOnglets('designations'); return;
     }
+    if (etat.dsVue === 'rencontres') { ecranDesignationsRencontres(); return; }
     var ctx = contexteEquite(false), b = Equite.bilan(ctx);
     var tous = b.liste.filter(function (j) { return (j.actif || j.rencontres.length) && (!etat.region || j.region === etat.region); });
     var js = tous.filter(function (j) { return j.dispos; }).sort(function (x, y) { return x.moyenne - y.moyenne || (x.nom < y.nom ? -1 : 1); });
@@ -1019,8 +1098,8 @@
           return '<tr class="dsJA' + (j.rencontres.length ? '' : ' zero') + '"' + (pdf ? '' : ' data-i="' + i + '" tabindex="0"') + '><td>' + esc(j.nom) + '\u00a0-\u00a0' + esc(j.grade) + '</td><td class="opt">' + esc(j.ville) + '</td><td>' + j.dispos + '</td><td>' + j.rencontres.length + '</td><td class="opt">' + dh(j.joue) + '</td><td class="opt">' + dh(j.prevu) + '</td><td><b>' + dh(j.total) + '</b></td><td>' + dh(j.moyenne) + '</td><td class="opt">' + ecart(j) + '</td></tr>';
         }).join('') + '</table>';
     }
-    app.innerHTML = ongletsAdmin('designations')
-      + '<div class="barre"><select id="dsRegion"><option value="">Toutes les régions</option>' + Equite.REGIONS.map(function (r) { return '<option' + (r.nom === etat.region ? ' selected' : '') + '>' + esc(r.nom) + '</option>'; }).join('') + '</select></div>'
+    app.innerHTML = ongletsAdmin('designations') + vuesDesignations()
+      + '<div class="barre">' + choixRegion() + '</div>'
       + '<div class="dsTuiles">' + tuile('Total des honoraires', dh(total), js.length + ' juges-arbitres') + tuile('Moyenne par week-end', dh(moy), 'par JA disponible')
       + (js.length ? tuile('Le moins payé', dh(bas.moyenne), bas.nom) + tuile('Le plus payé', dh(haut.moyenne), haut.nom) : '') + '</div>'
       + alerteSansJA()
@@ -1029,10 +1108,9 @@
       + (nbModifs() ? '<p class="discret">Vos modifications pas encore enregistrées ne sont pas comptées ici.</p>' : '')
       + '<div class="puces"><button type="button" class="imprBtn" data-p="tous" id="dsPdf">🖨 État des désignations (PDF)</button></div>'
       + (js.length ? '<div class="carte dsCarte">' + table() + '</div>' : '<p class="vide">Aucun juge-arbitre dans cette région.</p>')
-      + '<p class="discret">« Par week-end » = total ÷ nombre de week-ends où le juge-arbitre était disponible. Les moins payés sont en premier. Touchez un nom pour voir ses rencontres.</p>'
+      + '<p class="discret">« Par week-end » = total ÷ nombre de week-ends où le juge-arbitre était disponible. Les moins payés sont en premier. Touchez un nom pour voir ses rencontres. Pour remplacer un juge-arbitre : « Par rencontre ».</p>'
       + (jamais.length ? '<p class="discret">Pas encore disponibles : ' + esc(jamais.join(', ')) + '.</p>' : '');
-    brancherOnglets('designations');
-    document.getElementById('dsRegion').onchange = function (e) { etat.region = e.target.value.indexOf('Toutes') === 0 ? '' : e.target.value; ecranDesignations(); };
+    brancherDesignations();
     document.getElementById('dsPdf').onclick = function () {
       Convo.imprimerHtml('État des désignations des juges-arbitres', (etat.region || 'Toutes les régions') + ' · Total ' + dh(total), table(true) + '<p class="pr-note">Par week-end = total ÷ week-ends où le juge-arbitre était disponible. Moyenne : ' + dh(moy) + '. Hors frais de transport et d\'hébergement.</p>');
     };
@@ -1093,7 +1171,7 @@
     form.disabled = true; barre('Enregistrement…'); boutons(true);
     google.script.run.withSuccessHandler(function (s) {
       etat.modifs = {}; etat.prop = null; recevoirConvocations(s);
-      var y = window.pageYOffset; ecranConvocations(); window.scrollTo(0, y);
+      var y = window.pageYOffset; if (etat.ecran === 'designations') ecranDesignations(); else ecranConvocations(); window.scrollTo(0, y);
       barre(lignes.length + ' rencontre' + (lignes.length > 1 ? 's enregistrées ✓' : ' enregistrée ✓'), 'fait');
     }).withFailureHandler(function (e) { form.disabled = false; boutons(false); barre(e.message, 'rate'); }).enregistrerConvocations(etat.code, lignes);
   }
