@@ -951,6 +951,7 @@
       Array.prototype.forEach.call(bloc.querySelectorAll('[data-k]'), function (champ) {
         champ.onchange = function () {
           var k = champ.getAttribute('data-k'), v = champ.value;
+          if (k !== 'heure' && !confirmerJA(r, k, v)) { champ.value = k === 'lieu' ? lieuPrevu(r) : valeur(r, k) || ''; return; }
           modifier(r, k, k === 'heure' ? v.replace(':', 'h') : v);
           // Le club qui reçoit est proposé : il est enregistré avec la première information saisie.
           var lieu = bloc.querySelector('[data-k="lieu"]');
@@ -973,6 +974,37 @@
   function disponibles(r) {
     return etat.conv.dispos ? Equite.disponibles(etat.conv.dispos.periodes, valeur(r, 'date') || r.we) : null;
   }
+  // ---- Un juge-arbitre, un seul club par jour -------------------------------
+  // Plusieurs rencontres le même jour, oui, mais dans le même club. Sinon : remarque, et confirmation pour forcer.
+  function clubRencontre(r, lieu) { return (lieu === undefined ? valeur(r, 'lieu') : lieu) || clubHote(r); }
+  /** Rencontre r telle qu'elle serait si le champ k prenait la valeur v (sans k : telle qu'elle est saisie). */
+  function prevue(r, k, v) {
+    function val(c) { return c === k ? v : valeur(r, c); }
+    return { ja: val('ja') || '', date: val('date') || '', club: clubRencontre(r, val('lieu')), reportee: !!val('report') };
+  }
+  /** Autres rencontres du même jour où ce JA est désigné dans un autre club. */
+  function conflitsJA(r, k, v) {
+    var p = prevue(r, k, v), nom = Equite.cle(p.ja);
+    if (!nom || !p.date || !p.club || p.reportee) return [];
+    var toutes = etat.conv.rencontres.concat(etat.conv.designations ? etat.conv.designations.jouees : []);
+    return toutes.filter(function (x) {
+      if (x.id === r.id || valeur(x, 'report') || valeur(x, 'date') !== p.date || Equite.cle(valeur(x, 'ja')) !== nom) return false;
+      var c = clubRencontre(x); return c && c !== p.club;
+    });
+  }
+  function clubsEnConflit(r) {
+    var l = []; conflitsJA(r).forEach(function (x) { var c = clubRencontre(x); if (l.indexOf(c) < 0) l.push(c); }); return l;
+  }
+  /** true si le changement peut se faire : pas de conflit, ou l'administrateur confirme. */
+  function confirmerJA(r, k, v) {
+    var c = conflitsJA(r, k, v);
+    if (!c.length) return true;
+    var p = prevue(r, k, v);
+    return confirm(p.ja + ' est déjà juge-arbitre le ' + Convo.jourLong(p.date).toLowerCase() + ' :\n'
+      + c.map(function (x) { return '• à ' + clubRencontre(x) + ' (' + x.equipeA + ' - ' + x.equipeB + ', ' + x.nomTableau + (valeur(x, 'heure') ? ', ' + valeur(x, 'heure') : '') + ')'; }).join('\n')
+      + '\n\nUn juge-arbitre ne doit pas être dans deux clubs différents le même jour.\n\nÊtes-vous sûr de vouloir le désigner aussi à ' + p.club + ' ?');
+  }
+
   function jaIndisponible(r) { var d = disponibles(r), ja = valeur(r, 'ja'); return !!(d && ja && d.indexOf(ja) < 0); }
   // tous : ajoute, à la fin, les JA dont la case n'est pas cochée (un remplaçant n'avait pas forcément répondu).
   function optionsJA(r, tous) {
@@ -1115,7 +1147,8 @@
       + '<fieldset id="cvForm">' + cles.map(function (k) {
         return '<div class="carte"><h3 class="cvTitre">' + esc(jour(k)) + '</h3>' + jours[k].map(function (x) {
           var r = parId[x.id];
-          return '<div class="cvLigne dsR" data-id="' + esc(x.id) + '"><div><b>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + '</b><div class="discret">' + esc([x.tableau, x.club, x.heure, x.jouee ? '' : 'à venir'].filter(String).join(' · ')) + (x.forfait ? ' · forfait (50 %)' : '') + '</div></div>'
+          return '<div class="cvLigne dsR" data-id="' + esc(x.id) + '"><div><b>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + '</b><div class="discret">' + esc([x.tableau, x.club, x.heure, x.jouee ? '' : 'à venir'].filter(String).join(' · ')) + (x.forfait ? ' · forfait (50 %)' : '') + '</div>'
+              + (clubsEnConflit(r).length ? '<div class="cvRepere manque">JA aussi à ' + esc(clubsEnConflit(r).join(', ')) + ' ce jour</div>' : '') + '</div>'
             + '<select aria-label="Juge-arbitre"' + (x.jouee && !d.designations.jaModifiable ? ' disabled' : '') + '>' + optionsJA(r, true) + '</select>'
             + '<div class="dsM"><b>' + (x.ja ? dh(x.montant) : '—') + '</b>' + (valeur(r, 'ja') !== r.ja ? '<small>● avant : ' + esc(r.ja || 'TBC') + '</small>' : '') + '</div></div>';
         }).join('') + '</div>';
@@ -1135,7 +1168,8 @@
     };
     Array.prototype.forEach.call(app.querySelectorAll('.dsR select'), function (s) {
       s.onchange = function () {
-        modifier(parId[s.parentNode.getAttribute('data-id')], 'ja', s.value);
+        var r = parId[s.parentNode.getAttribute('data-id')];
+        if (confirmerJA(r, 'ja', s.value)) modifier(r, 'ja', s.value);
         var y = window.pageYOffset; ecranDesignations(); window.scrollTo(0, y);
       };
     });
@@ -1227,8 +1261,10 @@
       e.textContent = (etat.modifs[r.id] ? '● ' : '') + Convo.libelleReport({ motif: report === 'meteo' ? 'conditions météorologiques' : '' }) + ' · affichée ainsi sur le live';
       return;
     }
-    e.className = 'cvRepere ' + (indispo ? 'manque' : manque.length ? (vide ? '' : 'manque') : 'pret');
+    var ailleurs = clubsEnConflit(r);
+    e.className = 'cvRepere ' + (indispo || ailleurs.length ? 'manque' : manque.length ? (vide ? '' : 'manque') : 'pret');
     e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC') + (indispo ? ' · JA non disponible' : '')
+      + (ailleurs.length ? ' · JA aussi à ' + ailleurs.join(', ') + ' ce jour' : '')
       + (etat.prop && etat.modifs[r.id] && etat.prop.choix[r.id] && etat.prop.choix[r.id] === valeur(r, 'ja') ? ' · JA proposé' : '');
   }
 
