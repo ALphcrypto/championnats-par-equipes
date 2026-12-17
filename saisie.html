@@ -5,6 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Saisie des résultats — Championnats par équipes</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <style id="antiCadre">html { display: none; }</style>
+  <script>if (window.top === window.self) document.getElementById('antiCadre').remove(); else window.top.location = window.self.location.href;</script>
   <script>
   // google.script.run → POST https://script.google.com/macros/s/AKfycbwWOgbToxFkCXC7RzLW2PcpXbcIqx6iKJl-AAVjyvb6ODzKXkhEnluYk7I8JHl-LLtQRw/exec  (corps texte : pas de requête préalable CORS)
   window.google = { script: { run: (function () {
@@ -230,6 +234,10 @@
   .cv-renc span { font-size: 12px; font-weight: 400; color: var(--gris); white-space: nowrap; }
   .cv-lieu { width: 14%; }
   .cv-ja.tbc { color: var(--ambre); font-weight: 700; }
+  .cv-report { color: var(--rouge); }
+  .cv-quand small { display: block; font-size: 12px; color: var(--gris); }
+  .cv-reportee .cv-renc { color: var(--gris); }
+  .cv-ja.cv-sans::before { content: none; }
   @media screen and (max-width: 640px) {
     .cv tr:first-child { display: none; }
     .cv tr { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; padding: 9px 14px; border-bottom: 1px solid var(--ligne); }
@@ -367,14 +375,20 @@
     .cvChamps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 6px; }
     .cvChamps label { font-size: 12px; color: var(--gris); min-width: 0; }
     .cvChamps input, .cvChamps select { display: block; width: 100%; min-width: 0; margin-top: 2px; font: inherit; font-size: 16px; height: 42px; padding: 6px 9px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
-    .cvChamps label:last-child { grid-column: 1 / -1; }
+    .cvChamps label:last-child, .cvChamps .cvStatut { grid-column: 1 / -1; }
     .cvChamps { grid-template-columns: 1.35fr 1fr 1.1fr; }
     @media (max-width: 430px) { .cvChamps input, .cvChamps select { padding: 6px; } }
-    @media (min-width: 760px) { .cvChamps { grid-template-columns: 1.1fr .8fr 1fr 2.2fr; } .cvChamps label:last-child { grid-column: auto; } }
+    @media (min-width: 760px) { .cvChamps { grid-template-columns: 1.1fr .8fr 1fr 1.25fr 2.2fr; } .cvChamps label:last-child, .cvChamps .cvStatut { grid-column: auto; } }
     .cvBarre { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 10px 12px; box-shadow: 0 -4px 16px rgba(10, 40, 25, .1); }
     #cvInfo { font-size: 14px; color: var(--gris); }
     #cvInfo.fait { color: var(--vert); font-weight: 650; }
     #cvInfo.rate { color: var(--rouge); font-weight: 650; }
+    /* Connexion administrateur */
+    #connexion .champ { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; height: 44px; padding: 6px 10px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
+    #totp { letter-spacing: .25em; font-variant-numeric: tabular-nums; }
+    .deconnexion { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+    .deconnexion button { border: 0; background: none; color: var(--rouge); font: inherit; font-size: 13px; font-weight: 650; padding: 4px 2px; cursor: pointer; }
+    @media print { .deconnexion { display: none; } }
   </style>
 </head>
 <body>
@@ -417,6 +431,8 @@
     var JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
     var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
+    // Choix de la liste « Statut » de l'administration (mêmes valeurs que REPORTS dans Code.gs).
+    var REPORTS = [['', 'À jouer'], ['reportee', 'Reportée'], ['meteo', 'Reportée (conditions météorologiques)']];
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function dt(iso) { return new Date(iso + 'T12:00:00Z'); }
     function numero(d) { return d.getUTCDate() === 1 ? '1er' : String(d.getUTCDate()); }
@@ -427,7 +443,9 @@
     }
     // « samedi 19 décembre 2026 » ou « du 19 au 20 décembre 2026 », d'après les dates réelles des rencontres.
     function periode(rs) {
-      var ds = rs.map(function (r) { return r.date; }).sort(), a = dt(ds[0]), b = dt(ds[ds.length - 1]);
+      var ds = rs.map(function (r) { return r.date; }).filter(Boolean).sort();
+      if (!ds.length) return '';
+      var a = dt(ds[0]), b = dt(ds[ds.length - 1]);
       if (ds[0] === ds[ds.length - 1]) return jourLong(ds[0]).toLowerCase() + ' ' + a.getUTCFullYear();
       var memeMois = a.getUTCMonth() === b.getUTCMonth(), memeAn = a.getUTCFullYear() === b.getUTCFullYear();
       return 'du ' + numero(a) + (memeMois ? '' : ' ' + MOIS[a.getUTCMonth()]) + (memeAn ? '' : ' ' + a.getUTCFullYear())
@@ -435,6 +453,8 @@
     }
     /** « NOM - grade », ou « TBC » tant que le juge-arbitre n'est pas désigné. */
     function ja(r) { return r.ja ? r.ja + (r.jaGrade ? ' - ' + r.jaGrade : '') : 'TBC'; }
+    /** « Reportée », ou « Reportée (conditions météorologiques) » avec le motif enregistré. */
+    function libelleReport(r) { return 'Reportée' + (r.motif ? ' (' + r.motif + ')' : ''); }
 
     /** Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet. */
     function journees(rs) {
@@ -460,6 +480,13 @@
             return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
               + t.rencontres.slice().sort(parDate).map(function (r) {
                 var detail = r.poule ? 'Poule ' + r.poule : r.tour;
+                if (r.statut === 'reportee') {
+                  // Reportée : le motif à la place de la date ; la date prévue reste indiquée, sans juge-arbitre.
+                  return '<tr class="cv-reportee"><td class="cv-quand"><b class="cv-report">' + esc(libelleReport(r)) + '</b>'
+                    + (r.date ? '<small>initialement ' + esc(jourLong(r.date).toLowerCase()) + (r.heure ? ' à ' + esc(r.heure) : '') + '</small>' : '') + '</td>'
+                    + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
+                    + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
+                }
                 return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + '</td>'
                   + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
                   + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
@@ -562,7 +589,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
@@ -751,20 +778,57 @@
     if (!p) p = document.getElementById('message');
     if (p) { p.className = 'msg ' + cls; p.textContent = txt; if (!code) p.scrollIntoView({ block: 'nearest' }); }
   }
-  function echec(e, code) { message('erreur', e && e.message || String(e), code); boutons(false); }
+  function echec(e, code) { if (typeof sessionFinie === 'function' && etat.admin && sessionFinie(e)) return; message('erreur', e && e.message || String(e), code); boutons(false); }
   // Redessine la page sans bouger l'endroit où l'on se trouve.
   function rendreSurPlace() { var y = window.pageYOffset; rendre(); window.scrollTo(0, y); }
   function boutons(occupe) { Array.prototype.forEach.call(document.querySelectorAll('button.btn'), function (b) { b.disabled = occupe; }); }
 
   // ---- Accès -------------------------------------------------------------
+  // Le code du lien est retiré de la barre d'adresse et gardé dans cet onglet seulement (rechargement possible).
+  // L'administrateur reçoit un jeton de session, gardé de la même façon.
+  function memoire(cle, valeur) {
+    try {
+      if (valeur === undefined) return sessionStorage.getItem(cle) || '';
+      if (valeur) sessionStorage.setItem(cle, valeur); else sessionStorage.removeItem(cle);
+    } catch (e) { return ''; }
+  }
+  if (etat.id) {
+    if (etat.code) memoire('code_' + etat.id, etat.code); else etat.code = memoire('code_' + etat.id);
+    try { if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(etat.id)); } catch (e) { /* page Apps Script */ }
+  }
   if (etat.id && etat.code) ouvrir();
+  else if (memoire('jetonAdmin')) { etat.code = memoire('jetonAdmin'); etat.id = ''; listeAdmin(''); }
   else ecranAdmin();
 
   function ecranAdmin() {
-    app.innerHTML = '<div class="carte"><label class="mini" for="ca">Code administrateur</label>'
-      + '<div class="ligne"><input id="ca" type="password" autocomplete="current-password"><button class="btn" id="go">Entrer</button></div>'
+    etat.code = ''; etat.admin = false; memoire('jetonAdmin', '');
+    document.getElementById('score').innerHTML = '';
+    app.innerHTML = '<div class="carte"><form id="connexion" autocomplete="on">'
+      + '<label class="mini" for="ca">Code administrateur</label><input id="ca" class="champ" type="password" autocomplete="current-password" required>'
+      + '<label class="mini" for="totp">Code Google Authenticator (6 chiffres)</label><input id="totp" class="champ" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>'
+      + '<div class="actions"><button class="btn" id="go" type="submit">Se connecter</button></div></form>'
       + '<p id="message"></p></div>';
-    document.getElementById('go').onclick = function () { etat.code = document.getElementById('ca').value.trim(); listeAdmin(''); };
+    document.getElementById('connexion').onsubmit = function (e) {
+      e.preventDefault();
+      var go = document.getElementById('go'); go.disabled = true;
+      message('', 'Connexion…');
+      google.script.run.withSuccessHandler(function (s) {
+        etat.code = JSON.parse(s).jeton; memoire('jetonAdmin', etat.code); listeAdmin('');
+      }).withFailureHandler(function (err) { go.disabled = false; message('erreur', err.message); document.getElementById('totp').value = ''; })
+        .connexionAdmin(document.getElementById('ca').value, document.getElementById('totp').value.replace(/\s/g, ''));
+    };
+  }
+
+  // Session expirée ou fermée : retour à l'écran de connexion.
+  function sessionFinie(e) {
+    if (!/Session administrateur/.test(e && e.message || '')) return false;
+    ecranAdmin(); message('erreur', e.message);
+    return true;
+  }
+  function deconnexion() {
+    var j = etat.code;
+    ecranAdmin(); message('ok', 'Vous êtes déconnecté.');
+    google.script.run.deconnexionAdmin(j);
   }
 
   function listeAdmin(we) {
@@ -782,14 +846,14 @@
         + (d.finale ? '<option value="finale"' + (we === 'finale' ? ' selected' : '') + '>Phase finale (date à fixer)</option>' : '') + '</select></div>'
         + '<div class="carte"><table>' + rs.map(function (r) {
           return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
-            + (r.forfait ? 'W.O.' : r.statut === 'programmee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
+            + (r.forfait ? 'W.O.' : r.statut === 'programmee' || r.statut === 'reportee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
         }).join('') + '</table></div>';
       brancherOnglets('resultats');
       document.getElementById('w').onchange = function (e) { listeAdmin(e.target.value); };
       Array.prototype.forEach.call(app.querySelectorAll('tr[data-id]'), function (tr) {
         tr.onclick = function () { etat.id = tr.getAttribute('data-id'); ouvrir(); };
       });
-    }).withFailureHandler(function (e) { ecranAdmin(); message('erreur', e.message); }).listeAdmin(etat.code, we || '');
+    }).withFailureHandler(function (e) { if (!sessionFinie(e)) { app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; } }).listeAdmin(etat.code, we || '');
   }
 
   // ---- Administration : convocations ----------------------------------------
@@ -797,11 +861,15 @@
   var CHAMPS = { date: 'la date', heure: 'l\'heure', lieu: 'le lieu' };
 
   function ongletsAdmin(actif) {
-    return '<div class="vues"><button type="button" data-onglet="resultats"' + (actif === 'resultats' ? ' class="actif"' : '') + '>Résultats</button>'
+    return '<div class="deconnexion"><button type="button" data-deconnexion>Se déconnecter</button></div>'
+      + '<div class="vues"><button type="button" data-onglet="resultats"' + (actif === 'resultats' ? ' class="actif"' : '') + '>Résultats</button>'
       + '<button type="button" data-onglet="convocations"' + (actif === 'convocations' ? ' class="actif"' : '') + '>Convocations</button>'
-      + '<button type="button" data-onglet="designations"' + (actif === 'designations' ? ' class="actif"' : '') + '>Désignations</button></div>';
+      + '<button type="button" data-onglet="designations"' + (actif === 'designations' ? ' class="actif"' : '') + '>Désignations</button>'
+      + '</div>';
   }
   function brancherOnglets(actif) {
+    var d = app.querySelector('[data-deconnexion]');
+    if (d) d.onclick = function () { if (!nbModifs() || confirm('Des changements ne sont pas enregistrés. Se déconnecter quand même ?')) { etat.modifs = {}; deconnexion(); } };
     Array.prototype.forEach.call(app.querySelectorAll('[data-onglet]'), function (b) {
       b.onclick = function () {
         var o = b.getAttribute('data-onglet'); if (o === actif) return;
@@ -836,7 +904,7 @@
     app.innerHTML = ongletsAdmin(onglet) + '<p class="vide">Chargement…</p>';
     brancherOnglets(onglet);
     google.script.run.withSuccessHandler(function (s) { recevoirConvocations(s); if (onglet === 'designations') ecranDesignations(); else ecranConvocations(); })
-      .withFailureHandler(function (e) { app.innerHTML = ongletsAdmin(onglet) + '<p class="erreur">' + esc(e.message) + '</p>'; brancherOnglets(onglet); })
+      .withFailureHandler(function (e) { if (sessionFinie(e)) return; app.innerHTML = ongletsAdmin(onglet) + '<p class="erreur">' + esc(e.message) + '</p>'; brancherOnglets(onglet); })
       .convocationsAdmin(etat.code);
   }
 
@@ -854,7 +922,7 @@
     document.getElementById('sousTitre').textContent = 'Convocations des rencontres à jouer';
     app.innerHTML = ongletsAdmin('convocations')
       + '<div class="carte cvEtat ' + (d.publiees ? 'ouvert' : '') + '"><b>' + (d.publiees ? 'Publication automatique active' : 'Pas encore publié') + '</b>'
-      + '<p class="discret">' + (d.publiees ? 'Une convocation apparaît sur le live dès que la date, l\'heure et le lieu sont enregistrés. Sans juge-arbitre, le live affiche « TBC ».'
+      + '<p class="discret">' + (d.publiees ? 'Une convocation apparaît sur le live dès que la date, l\'heure et le lieu sont enregistrés. Sans juge-arbitre, le live affiche « TBC ». Une rencontre reportée (liste Statut) s\'affiche « Reportée », avec son motif.'
         : 'Vous seul voyez ces convocations. Regardez l\'aperçu, puis publiez.') + ' ' + pretes + ' convocation' + (pretes > 1 ? 's prêtes.' : ' prête.') + '</p>'
       + '<div class="actions"><button type="button" class="btn secondaire" id="cvApercu">Aperçu</button>'
       + (d.publiees ? '<button type="button" class="btn danger" id="cvPublier">Suspendre la publication</button>' : '<button type="button" class="btn" id="cvPublier"' + (pretes ? '' : ' disabled') + '>Publier sur le live</button>') + '</div></div>'
@@ -886,7 +954,7 @@
           modifier(r, k, k === 'heure' ? v.replace(':', 'h') : v);
           // Le club qui reçoit est proposé : il est enregistré avec la première information saisie.
           var lieu = bloc.querySelector('[data-k="lieu"]');
-          if (k !== 'lieu' && !valeur(r, 'lieu') && lieu.value) modifier(r, 'lieu', lieu.value);
+          if (k !== 'lieu' && k !== 'report' && !valeur(r, 'lieu') && lieu.value) modifier(r, 'lieu', lieu.value);
           // Disponibilités, gains et JA déjà pris ce jour-là : toutes les listes peuvent changer.
           Array.prototype.forEach.call(app.querySelectorAll('.cvLigne'), function (b) {
             var x = rs.filter(function (y) { return y.id === b.getAttribute('data-id'); })[0];
@@ -940,7 +1008,7 @@
         function v(k) { return saisie ? valeur(r, k) : r[k]; }
         var club = saisie ? lieuPrevu(r) : r.lieu || clubHote(r);
         return { id: r.id, tableau: r.tableau, we: r.we, date: v('date'), heure: v('heure'), club: club, ville: VILLES[club] || '', ja: v('ja'),
-          equipeA: r.equipeA, equipeB: r.equipeB, forfait: false, jouee: false, reportee: r.statut === 'reportee' && v('date') === r.date };
+          equipeA: r.equipeA, equipeB: r.equipeB, forfait: false, jouee: false, reportee: !!v('report') && v('date') === r.date };
       }).concat(g.jouees.map(function (r) {
         var club = r.lieu || clubHote(r);
         return { id: r.id, tableau: r.tableau, we: r.we, date: r.date, heure: r.heure, club: club, ville: VILLES[club] || '', ja: saisie ? valeur(r, 'ja') : r.ja,
@@ -1141,10 +1209,11 @@
     var h = /^(\d{1,2})h(\d{2})$/.exec(valeur(r, 'heure') || '');
     var clubs = etat.conv.clubs.slice(); if (lieu && clubs.indexOf(lieu) < 0) clubs.unshift(lieu);
     return '<div class="cvLigne" data-id="' + esc(r.id) + '"><div class="cvNom"><b>' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + '</b> <span class="discret">' + esc(r.poule ? 'Poule ' + r.poule : r.tour)
-      + (r.statut === 'reportee' ? ' · Reportée' : '') + '</span><span class="cvRepere"></span></div><div class="cvChamps">'
+      + '</span><span class="cvRepere"></span></div><div class="cvChamps">'
       + '<label>Date<input type="date" data-k="date" value="' + esc(valeur(r, 'date')) + '"></label>'
       + '<label>Heure<input type="time" data-k="heure" value="' + (h ? ('0' + h[1]).slice(-2) + ':' + h[2] : '') + '"></label>'
       + '<label>Lieu<select data-k="lieu"><option value="">—</option>' + clubs.map(function (c) { return '<option' + (c === lieu ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="cvStatut">Statut<select data-k="report">' + Convo.REPORTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (valeur(r, 'report') || '') ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>'
       + '<label><span class="cvTitreJA">' + esc(titreJA(r)) + '</span><select data-k="ja">' + optionsJA(r) + '</select></label></div></div>';
   }
 
@@ -1152,7 +1221,12 @@
   function repere(bloc, r) {
     var e = bloc.querySelector('.cvRepere');
     var manque = Object.keys(CHAMPS).filter(function (k) { return !valeur(r, k); });
-    var vide = !valeur(r, 'date') && !valeur(r, 'heure'), indispo = jaIndisponible(r);
+    var vide = !valeur(r, 'date') && !valeur(r, 'heure'), indispo = jaIndisponible(r), report = valeur(r, 'report');
+    if (report) {
+      e.className = 'cvRepere manque';
+      e.textContent = (etat.modifs[r.id] ? '● ' : '') + Convo.libelleReport({ motif: report === 'meteo' ? 'conditions météorologiques' : '' }) + ' · affichée ainsi sur le live';
+      return;
+    }
     e.className = 'cvRepere ' + (indispo ? 'manque' : manque.length ? (vide ? '' : 'manque') : 'pret');
     e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC') + (indispo ? ' · JA non disponible' : '')
       + (etat.prop && etat.modifs[r.id] && etat.prop.choix[r.id] && etat.prop.choix[r.id] === valeur(r, 'ja') ? ' · JA proposé' : '');
@@ -1204,7 +1278,7 @@
   function ouvrir() {
     app.innerHTML = '<p class="vide">Chargement…</p>';
     google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendre(); })
-      .withFailureHandler(function (e) { app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; })
+      .withFailureHandler(function (e) { if (etat.admin && sessionFinie(e)) return; app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; })
       .ouvrirRencontre(etat.id, etat.code);
   }
 
@@ -1246,7 +1320,7 @@
     }).join('') + '</div><p id="message"></p>';
     h += '<div class="carte"><b>Rencontre</b><div class="actions">'
       + (!cloturee ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
-      + (!r.forfait ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
+      + (!r.forfait && (!cloturee || v.estAdmin) ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
       + (v.estAdmin && cloturee ? '<button class="btn secondaire" data-act="rouvrir">Rouvrir</button>' : '')
       + (v.estAdmin && r.forfait ? '<button class="btn secondaire" data-act="annulerForfait">Annuler le forfait</button>' : '')
       + (v.estAdmin ? '<button class="btn secondaire" id="retour">Liste des rencontres</button>' : '')
