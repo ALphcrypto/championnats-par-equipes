@@ -383,6 +383,21 @@
     #cvInfo { font-size: 14px; color: var(--gris); }
     #cvInfo.fait { color: var(--vert); font-weight: 650; }
     #cvInfo.rate { color: var(--rouge); font-weight: 650; }
+    /* Messages WhatsApp */
+    .barre select { max-width: 100%; }
+    .msLigne { border-top: 1px solid var(--ligne); padding: 12px 0; }
+    .msLigne:first-child { border-top: 0; padding-top: 0; }
+    .msLigne .actions { margin-top: 8px; }
+    .msLigne a.btn { text-decoration: none; }
+    .msDetail { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+    .msGenre { color: var(--ambre); }
+    .msR-oui { color: var(--vert); }
+    .msR-non { color: var(--rouge); }
+    .msAlerte { margin: 6px 0 0; font-size: 13px; color: var(--rouge); }
+    .msLigne details { margin-top: 8px; font-size: 13px; }
+    .msLigne summary { cursor: pointer; color: var(--gris); }
+    .msLigne pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--fond); border-radius: 10px; padding: 10px 12px; margin: 6px 0 0; }
+    @media (max-width: 430px) { .vues button { padding: 9px 4px; font-size: 13px; } }
     /* Connexion administrateur */
     #connexion .champ { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; height: 44px; padding: 6px 10px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
     #totp { letter-spacing: .25em; font-variant-numeric: tabular-nums; }
@@ -766,6 +781,134 @@
 </script>
 
 <script>
+  // Inclus seulement dans Saisie.html (administration), après Convocations.html : messages WhatsApp aux juges-arbitres.
+  // La page prépare le texte ; l'administrateur l'envoie lui-même depuis son WhatsApp.
+  // La signature, les téléphones et les liens viennent du serveur (messagesAdmin) : rien de tout cela n'est écrit ici.
+  var Messages = (function () {
+    var CHAMPS = ['date', 'heure', 'lieu', 'statut', 'empreinte'];
+
+    function cle(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+    function journee(r) { return r.phase === 'finale' ? 'finale' : r.we; }
+
+    /** Dernier envoi noté pour ce JA et cet objet (rencontre ou week-end), ou null. */
+    function dernier(d, nom, objet) {
+      var k = cle(nom), l = d.envois.filter(function (e) { return e.objet === objet && cle(e.ja) === k; });
+      return l[l.length - 1] || null;
+    }
+
+    /**
+     * Rencontres à annoncer à un JA. genre : 'nouvelle', 'changee', 'retiree' (confiée à un autre) ou 'identique' (déjà envoyée).
+     * Une rencontre passée, ou reportée avant d'avoir été annoncée, ne donne rien.
+     */
+    function lignes(d, nom, j) {
+      var k = cle(nom), l = [];
+      d.rencontres.forEach(function (r) {
+        if ((j && journee(r) !== j) || (r.date && r.date < d.aujourdhui)) return;
+        var e = dernier(d, nom, r.id), annoncee = !!e && e.type === 'Désignation', genre = '';
+        if (cle(r.ja) === k) {
+          if (annoncee) genre = CHAMPS.every(function (c) { return (e[c] || '') === (r[c] || ''); }) ? 'identique' : 'changee';
+          else if (!r.statut) genre = 'nouvelle';
+        } else if (annoncee) genre = 'retiree';
+        if (genre) l.push({ r: r, genre: genre, avant: annoncee ? e : null });
+      });
+      return l.sort(function (a, b) { var x = (a.r.date || '9') + a.r.heure, y = (b.r.date || '9') + b.r.heure; return x < y ? -1 : x > y ? 1 : 0; });
+    }
+
+    /** Un JA par ligne : { nom, lignes, etat: 'envoyer' | 'changement' | 'envoye', le, envoi }, ceux à prévenir d'abord. */
+    function designations(d, j) {
+      var noms = {};
+      d.rencontres.forEach(function (r) { if (r.ja) noms[cle(r.ja)] = r.ja; });
+      d.envois.forEach(function (e) { if (e.type === 'Désignation' && !noms[cle(e.ja)]) noms[cle(e.ja)] = e.ja; });
+      var rang = { changement: 0, envoyer: 1, envoye: 2 };
+      return Object.keys(noms).map(function (k) {
+        var l = lignes(d, noms[k], j), suite = l.filter(function (x) { return x.genre !== 'identique'; });
+        var vus = d.envois.filter(function (e) { return cle(e.ja) === k && e.type !== 'Disponibilités' && d.rencontres.some(function (r) { return r.id === e.objet && (!j || journee(r) === j); }); });
+        var e = vus[vus.length - 1];
+        return { nom: noms[k], lignes: l, etat: !suite.length ? 'envoye' : l.some(function (x) { return x.avant; }) ? 'changement' : 'envoyer', le: e ? e.le : '', envoi: e ? e.envoi : '' };
+      }).filter(function (x) { return x.lignes.length || x.envoi; })
+        .sort(function (a, b) { return rang[a.etat] - rang[b.etat] || (a.nom < b.nom ? -1 : 1); });
+    }
+
+    function quand(x, majuscule) {
+      if (!x.date) return majuscule ? 'Date à confirmer' : 'date à confirmer';
+      var t = Convo.jourLong(x.date);
+      return (majuscule ? t : t.toLowerCase()) + (x.heure ? ' à ' + x.heure : ', heure à confirmer');
+    }
+    function ou(x) { return x.lieu || 'club à confirmer'; }
+    function equipes(r) { return r.equipeA + ' - ' + r.equipeB; }
+    function fin(d) { return '\n\nMerci.\n' + d.signature; }
+
+    /** Texte des désignations. tout : reprend toutes les rencontres du JA (renvoi), même déjà annoncées. */
+    function texteDesignations(d, nom, l, tout) {
+      var actives = l.filter(function (x) { return x.genre !== 'retiree'; });
+      var choisies = tout ? actives.map(function (x) { return { r: x.r, genre: 'nouvelle' }; }) : l.filter(function (x) { return x.genre !== 'identique'; });
+      if (!choisies.length) return '';
+      var simple = choisies.every(function (x) { return x.genre === 'nouvelle'; }) && (tout || !l.some(function (x) { return x.avant; }));
+      var titres = [], liens = 0;
+      choisies.forEach(function (x) { var t = Convo.titreJournee(x.r).toLowerCase(); if (titres.indexOf(t) < 0) titres.push(t); });
+      var blocs = choisies.map(function (x) {
+        var r = x.r, titre = equipes(r) + ' (' + r.nomTableau + ')';
+        if (x.genre === 'retiree') return '*Annulé* : ' + titre + '\n' + 'Vous n\'êtes plus juge-arbitre de cette rencontre, prévue ' + (x.avant.date ? 'le ' : '') + quand(x.avant) + ', ' + ou(x.avant) + '.';
+        if (x.genre === 'nouvelle') {
+          if (r.statut) return titre + '\n*' + r.statut + '*. La nouvelle date vous sera communiquée.';
+          liens++;
+          return (simple ? '' : '*Nouvelle rencontre*\n') + '*' + quand(r, true) + ', ' + ou(r) + '*\n' + r.nomTableau + ' : ' + equipes(r) + '\nSaisie des scores : ' + r.lien;
+        }
+        var t = titre, a = x.avant;
+        if (a.date !== r.date || a.heure !== r.heure || a.lieu !== r.lieu || (a.statut || '') !== r.statut) {
+          t += '\nAvant : ' + (a.statut ? a.statut.charAt(0).toLowerCase() + a.statut.slice(1) : quand(a) + ', ' + ou(a))
+            + '\nMaintenant : ' + (r.statut ? '*' + r.statut + '*. La nouvelle date vous sera communiquée.' : '*' + quand(r) + ', ' + ou(r) + '*');
+        }
+        if (r.statut) return t;
+        if (a.empreinte !== r.empreinte) { liens++; return t + '\nNouveau lien de saisie (l\'ancien ne marche plus) : ' + r.lien; }
+        return t + '\nVotre lien de saisie reste le même. Il s\'ouvrira le jour de la rencontre à ' + d.ouverture + '.';
+      });
+      return 'Bonjour ' + nom + ',\n\n'
+        + (simple ? 'Voici vos désignations de juge-arbitre, championnats par équipes, ' : 'Changement dans vos désignations de juge-arbitre, championnats par équipes, ') + titres.join(' et ') + ' :\n\n'
+        + blocs.join('\n\n')
+        + (liens ? '\n\nChaque lien est personnel : ne le transmettez pas. Il s\'ouvre le jour de la rencontre à ' + d.ouverture + ' et se ferme après le dernier match.' : '')
+        + fin(d);
+    }
+
+    /** Ce qui est noté dans le Sheet quand le message part. */
+    function aNoter(l, tout) {
+      return l.filter(function (x) { return tout ? x.genre !== 'retiree' : x.genre !== 'identique'; }).map(function (x) {
+        var s = x.genre === 'retiree' ? x.avant : x.r;
+        return { type: x.genre === 'retiree' ? 'annulation' : 'designation', objet: x.r.id, date: s.date, heure: s.heure, lieu: s.lieu, statut: s.statut, empreinte: s.empreinte };
+      });
+    }
+
+    // ---- Disponibilités ------------------------------------------------------
+    /** Week-ends pas encore commencés, les seuls auxquels un JA peut répondre. */
+    function ouvertes(d) { return d.periodes.filter(function (p) { return !p.commence; }); }
+    /** etat : 'envoyer' (jamais demandé), 'relancer' (demandé, sans réponse) ou 'repondu'. */
+    function dispo(d, ja) {
+      var sans = ouvertes(d).filter(function (p) { return !p.reponses[cle(ja.nom)]; });
+      var envois = ouvertes(d).map(function (p) { return dernier(d, ja.nom, p.id); }).filter(Boolean).sort(function (a, b) { return a.le < b.le ? -1 : 1; });
+      var e = envois[envois.length - 1];
+      return { sans: sans, etat: !sans.length ? 'repondu' : sans.every(function (p) { return dernier(d, ja.nom, p.id); }) ? 'relancer' : 'envoyer', le: e ? e.le : '', envoi: e ? e.envoi : '' };
+    }
+    function weekend(p) { return p.debut === p.fin ? Convo.jourLong(p.debut).toLowerCase() : Convo.jourLong(p.debut).toLowerCase() + ' et ' + Convo.jourLong(p.fin).toLowerCase(); }
+    function periode(p) { return (Date.parse(p.fin) - Date.parse(p.debut)) / 864e5 > 1 ? 'du ' + Convo.jourLong(p.debut).toLowerCase() + ' au ' + Convo.jourLong(p.fin).toLowerCase() : weekend(p); }
+    function texteDispo(d, ja, relance) {
+      var x = dispo(d, ja), l = x.sans.length ? x.sans : ouvertes(d);
+      if (!l.length) return '';
+      return 'Bonjour ' + ja.nom + ',\n\n'
+        + (relance ? 'Rappel : je n\'ai pas encore reçu vos disponibilités' : 'Merci de m\'indiquer vos disponibilités') + ' de juge-arbitre pour les championnats par équipes :\n'
+        + l.map(function (p) { return '- ' + periode(p); }).join('\n')
+        + '\n\nOuvrez ce lien, puis touchez « Disponible » ou « Pas disponible » :\n' + ja.lien
+        + '\n\nCe lien est personnel et reste le même toute la saison.' + fin(d);
+    }
+    function dispoANoter(d, ja) { var x = dispo(d, ja); return (x.sans.length ? x.sans : ouvertes(d)).map(function (p) { return { type: 'dispos', objet: p.id }; }); }
+
+    function adresse(tel, texte) { return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texte); }
+
+    return { cle: cle, journee: journee, lignes: lignes, designations: designations, texteDesignations: texteDesignations, aNoter: aNoter,
+      ouvertes: ouvertes, dispo: dispo, periode: periode, texteDispo: texteDispo, dispoANoter: dispoANoter, adresse: adresse };
+  })();
+</script>
+
+<script>
   var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })();
   var etat = { id: PARAMS.r, code: PARAMS.code, vue: null, admin: false, conv: null, modifs: {}, convJ: '', filtre: Convo.nouveauFiltre(), filtreApercu: Convo.nouveauFiltre(), eq: null, prop: null, region: '', ecran: '', dsVue: 'ja' };
   var app = document.getElementById('app');
@@ -865,6 +1008,7 @@
       + '<div class="vues"><button type="button" data-onglet="resultats"' + (actif === 'resultats' ? ' class="actif"' : '') + '>Résultats</button>'
       + '<button type="button" data-onglet="convocations"' + (actif === 'convocations' ? ' class="actif"' : '') + '>Convocations</button>'
       + '<button type="button" data-onglet="designations"' + (actif === 'designations' ? ' class="actif"' : '') + '>Désignations</button>'
+      + '<button type="button" data-onglet="messages"' + (actif === 'messages' ? ' class="actif"' : '') + '>Messages</button>'
       + '</div>';
   }
   function brancherOnglets(actif) {
@@ -873,7 +1017,8 @@
     Array.prototype.forEach.call(app.querySelectorAll('[data-onglet]'), function (b) {
       b.onclick = function () {
         var o = b.getAttribute('data-onglet'); if (o === actif) return;
-        if (o === 'resultats') listeAdmin(''); else chargerConvocations(o);
+        etat.ecran = o;
+        if (o === 'resultats') listeAdmin(''); else if (o === 'messages') chargerMessages(); else chargerConvocations(o);
       };
     });
   }
@@ -1231,6 +1376,117 @@
       tr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
     });
   }
+  // ---- Administration : messages WhatsApp aux juges-arbitres (textes : Messages.html) ----
+  // Ouvrir WhatsApp ne prouve pas l'envoi : la page note l'ouverture, et « Pas envoyé » l'annule.
+  function chargerMessages() {
+    etat.ecran = 'messages';
+    document.getElementById('sousTitre').textContent = 'Messages WhatsApp aux juges-arbitres';
+    document.getElementById('score').innerHTML = '';
+    app.innerHTML = ongletsAdmin('messages') + '<p class="vide">Chargement…</p>';
+    brancherOnglets('messages');
+    google.script.run.withSuccessHandler(function (s) { etat.msg = JSON.parse(s); if (etat.ecran === 'messages') ecranMessages(); })
+      .withFailureHandler(function (e) {
+        if (sessionFinie(e) || etat.ecran !== 'messages') return;
+        var ancien = /non exposée/.test(e.message);
+        app.innerHTML = ongletsAdmin('messages') + '<p class="erreur">' + (ancien ? 'Cet onglet a besoin de la dernière version de Code.gs. Recollez-la dans Apps Script, déployez une nouvelle version, puis rechargez la page.' : esc(e.message)) + '</p>';
+        brancherOnglets('messages');
+      }).messagesAdmin(etat.code);
+  }
+
+  function leQuand(le) { var x = /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(le); return x ? 'le ' + x[2] + '/' + x[1] + ' à ' + x[3] + 'h' + x[4] : ''; }
+
+  /** Carte d'un JA. x = { nom, tel, titre, detail, etat (classe), texte, relance, lignes, bouton, envoi, marquer } */
+  function carteMessage(x, i) {
+    var actif = x.tel && x.texte;
+    return '<div class="msLigne"><div class="cvNom"><b>' + esc(x.nom) + '</b> <span class="discret">' + esc(x.ville || '') + '</span><span class="cvRepere ' + x.classe + '">' + esc(x.etat) + '</span></div>'
+      + x.detail
+      + (x.tel ? '' : '<p class="msAlerte">Téléphone absent ou illisible dans l\'onglet Officiels.</p>')
+      + '<div class="actions">'
+      + (actif ? '<a class="btn' + (x.principal ? '' : ' secondaire') + '" data-wa="' + i + '" href="' + esc(Messages.adresse(x.tel, x.texte)) + '" target="_blank" rel="noopener noreferrer">' + esc(x.bouton) + '</a>' : '')
+      + (x.principal && x.texte && x.connu ? '<button type="button" class="btn secondaire" data-deja="' + i + '">Déjà envoyé</button>' : '')
+      + (x.envoi ? '<button type="button" class="btn secondaire" data-annuler="' + esc(x.envoi) + '">' + esc(x.annuler || 'Pas envoyé') + '</button>' : '') + '</div>'
+      + (x.texte ? '<details><summary>Voir le message</summary><pre>' + esc(x.texte) + '</pre></details>' : '') + '</div>';
+  }
+
+  function ecranMessages() {
+    var d = etat.msg, vue = etat.msVue || 'designations', cartes = [], haut = '', actu = '<button type="button" class="btn secondaire" id="msActu">Actualiser</button>';
+    if (vue === 'designations') {
+      var titres = {}, js = [];
+      d.rencontres.forEach(function (r) { var j = Messages.journee(r); if ((r.ja || r.date) && !titres[j]) { titres[j] = Convo.titreJournee(r); js.push(j); } });
+      js.sort(function (a, b) { return a === 'finale' ? 1 : b === 'finale' ? -1 : a < b ? -1 : 1; });
+      if (js.indexOf(etat.msJ) < 0) etat.msJ = js.filter(function (j) { return Messages.designations(d, j).some(function (x) { return x.etat !== 'envoye'; }); })[0] || js[0];
+      var liste = etat.msJ ? Messages.designations(d, etat.msJ) : [];
+      var sansJA = d.rencontres.filter(function (r) { return Messages.journee(r) === etat.msJ && !r.ja && !r.statut && r.date; }).length;
+      haut = '<div class="barre">' + (js.length ? '<select id="msJ">' + js.map(function (j) { return '<option value="' + esc(j) + '"' + (j === etat.msJ ? ' selected' : '') + '>' + esc(titres[j]) + '</option>'; }).join('') + '</select>' : '') + actu + '</div>'
+        + '<p class="discret">Touchez WhatsApp : la conversation s\'ouvre avec le message écrit, et vous appuyez sur Envoyer. Si vous ne l\'envoyez pas, touchez « Pas envoyé ».</p>'
+        + (sansJA ? '<p class="discret">' + sansJA + ' rencontre' + (sansJA > 1 ? 's' : '') + ' de cette journée sans juge-arbitre.</p>' : '');
+      cartes = liste.map(function (x) {
+        var ja = d.jas.filter(function (o) { return Messages.cle(o.nom) === Messages.cle(x.nom); })[0], tel = d.telephones[Messages.cle(x.nom)], renvoi = x.etat === 'envoye';
+        var G = { nouvelle: '', changee: 'Changé', retiree: 'Retirée', identique: '' };
+        return { nom: x.nom, ville: ja && ja.ville, tel: tel, connu: tel !== undefined, principal: !renvoi, envoi: x.envoi, annuler: renvoi || !x.le ? '' : 'Message du ' + leQuand(x.le).slice(3) + ' pas envoyé', lignes: Messages.aNoter(x.lignes, renvoi),
+          texte: Messages.texteDesignations(d, x.nom, x.lignes, renvoi), bouton: renvoi ? 'Renvoyer' : 'WhatsApp', classe: x.etat === 'envoye' ? 'pret' : 'manque',
+          etat: x.etat === 'envoye' ? 'Envoyé ' + leQuand(x.le) : x.etat === 'changement' ? 'Changement à envoyer' : 'À envoyer',
+          detail: '<ul class="msDetail">' + x.lignes.map(function (l) {
+            var r = l.r;
+            return '<li>' + esc(r.statut || (r.date ? Convo.jourLong(r.date) + (r.heure ? ' à ' + r.heure : ', heure à confirmer') : 'Date à confirmer')) + ' · ' + esc(r.lieu || 'club à confirmer') + ' · ' + esc(r.equipeA + ' - ' + r.equipeB)
+              + (G[l.genre] ? ' <b class="msGenre">' + G[l.genre] + '</b>' : '') + '</li>';
+          }).join('') + '</ul>' };
+      });
+      if (!cartes.length) haut += '<p class="vide">Aucun juge-arbitre à prévenir pour cette journée.</p>';
+    } else {
+      // Par défaut, le prochain week-end à organiser : pas celui de demain, déjà désigné.
+      var tousWE = Messages.ouvertes(d), apres = new Date(Date.parse(d.aujourdhui) + 2 * 864e5).toISOString().slice(0, 10);
+      if (etat.msWE !== '*' && !tousWE.some(function (p) { return p.id === etat.msWE; })) etat.msWE = (tousWE.filter(function (p) { return p.debut >= apres; })[0] || { id: '*' }).id;
+      var ps = tousWE.filter(function (p) { return etat.msWE === '*' || p.id === etat.msWE; });
+      d = { signature: d.signature, jas: d.jas, envois: d.envois, periodes: ps };
+      var regions = [], compte = { envoyer: 0, relancer: 0, repondu: 0 }, rang = { relancer: 1, envoyer: 0, repondu: 2 };
+      var tous = d.jas.map(function (ja) { return { ja: ja, x: Messages.dispo(d, ja), region: Equite.region(ja.ville) }; });
+      tous.forEach(function (t) { if (t.region && regions.indexOf(t.region) < 0) regions.push(t.region); });
+      tous = tous.filter(function (t) { return !etat.region || t.region === etat.region; });
+      tous.forEach(function (t) { compte[t.x.etat]++; });
+      haut = '<div class="barre">' + (tousWE.length ? '<select id="msWE">' + tousWE.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === etat.msWE ? ' selected' : '') + '>' + esc(Messages.periode(p)) + '</option>'; }).join('')
+          + (tousWE.length > 1 || etat.msWE === '*' ? '<option value="*"' + (etat.msWE === '*' ? ' selected' : '') + '>Tous les week-ends à venir</option>' : '') + '</select>' : '') + '<select id="msRegion"><option value="">Toutes les régions</option>' + regions.sort().map(function (r) { return '<option' + (r === etat.region ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select>' + actu + '</div>'
+        + (ps.length ? '<p><b>' + compte.repondu + ' sur ' + tous.length + ' ont répondu</b>' + (compte.relancer ? ' · ' + compte.relancer + ' à relancer' : '') + (compte.envoyer ? ' · ' + compte.envoyer + ' à demander' : '') + '</p>'
+          + '<p class="discret">Le juge-arbitre répond sur sa page, et sa case se met à jour dans Dispos. Une case que vous avez cochée compte comme une réponse. Touchez « Actualiser » pour voir les nouvelles réponses.</p>'
+          : '<p class="vide">Aucun week-end à venir dans l\'onglet Dispos. Ajoutez une colonne, par exemple « 9-10 janvier 2027 ».</p>');
+      cartes = !ps.length ? [] : tous.sort(function (a, b) { return rang[a.x.etat] - rang[b.x.etat] || (a.ja.nom < b.ja.nom ? -1 : 1); }).map(function (t) {
+        var R = { oui: 'Disponible', non: 'Pas disponible', '': 'Pas de réponse' }, e = t.x.etat;
+        return { nom: t.ja.nom, ville: t.ja.ville, tel: t.ja.tel, connu: true, principal: e !== 'repondu', envoi: t.x.envoi, lignes: Messages.dispoANoter(d, t.ja),
+          texte: Messages.texteDispo(d, t.ja, e === 'relancer'), bouton: e === 'envoyer' ? 'WhatsApp' : e === 'relancer' ? 'Relancer' : 'Renvoyer le lien', classe: e === 'repondu' ? 'pret' : 'manque',
+          etat: e === 'repondu' ? 'Répondu' : e === 'relancer' ? 'Demandé ' + leQuand(t.x.le) : 'À demander',
+          detail: '<ul class="msDetail">' + ps.map(function (p) { var v = p.reponses[Messages.cle(t.ja.nom)] || ''; return '<li>' + esc(Messages.periode(p)) + ' : <b class="' + (v ? 'msR-' + v : 'msGenre') + '">' + R[v] + '</b></li>'; }).join('') + '</ul>' };
+      });
+    }
+    var bloque = nbModifs();
+    app.innerHTML = ongletsAdmin('messages')
+      + '<div class="puces">' + [['designations', 'Désignations et changements'], ['dispos', 'Disponibilités']].map(function (v) { return '<button type="button" class="puce' + (vue === v[0] ? ' actif' : '') + '" data-msvue="' + v[0] + '">' + v[1] + '</button>'; }).join('')
+      + '</div>' + haut + '<p id="message"></p>'
+      + (bloque ? '<p class="erreur">Des changements ne sont pas enregistrés dans Convocations ou Désignations. Enregistrez-les d\'abord : les messages doivent annoncer les bonnes heures.</p>'
+        : cartes.length ? '<div class="carte">' + cartes.map(carteMessage).join('') + '</div>' : '');
+    brancherOnglets('messages');
+    function redessiner() { var y = window.pageYOffset; ecranMessages(); window.scrollTo(0, y); }
+    function noter(demande, nom) {
+      Array.prototype.forEach.call(app.querySelectorAll('[data-deja],[data-annuler]'), function (b) { b.disabled = true; });
+      google.script.run.withSuccessHandler(function (s) { etat.msg = JSON.parse(s); if (etat.ecran === 'messages') redessiner(); })
+        .withFailureHandler(function (e) {
+          if (sessionFinie(e) || etat.ecran !== 'messages') return;
+          redessiner(); message('erreur', (nom ? nom + ' : envoi pas noté. ' : '') + e.message);
+        }).noterMessages(etat.code, demande);
+    }
+    function tous_(sel, f) { Array.prototype.forEach.call(app.querySelectorAll(sel), f); }
+    tous_('[data-msvue]', function (b) { b.onclick = function () { etat.msVue = b.getAttribute('data-msvue'); ecranMessages(); }; });
+    document.getElementById('msActu').onclick = chargerMessages;
+    var j = document.getElementById('msJ'); if (j) j.onchange = function () { etat.msJ = j.value; ecranMessages(); };
+    var w = document.getElementById('msWE'); if (w) w.onchange = function () { etat.msWE = w.value; ecranMessages(); };
+    var g = document.getElementById('msRegion'); if (g) g.onchange = function () { etat.region = g.selectedIndex ? g.value : ''; ecranMessages(); };
+    tous_('[data-wa]', function (a) {
+      // Le lien ouvre WhatsApp de lui-même ; l'ouverture est notée en même temps.
+      a.onclick = function () { var x = cartes[Number(a.getAttribute('data-wa'))]; noter({ ja: x.nom, lignes: x.lignes }, x.nom); };
+    });
+    tous_('[data-deja]', function (b) { b.onclick = function () { var x = cartes[Number(b.getAttribute('data-deja'))]; noter({ ja: x.nom, lignes: x.lignes }, x.nom); }; });
+    tous_('[data-annuler]', function (b) { b.onclick = function () { noter({ annuler: b.getAttribute('data-annuler') }); }; });
+  }
+
   function titreJA(r) {
     if (!etat.conv.dispos) return 'Juge-arbitre';
     var d = disponibles(r); if (!d) return 'Juge-arbitre · dispos non renseignées ce jour : liste complète';
@@ -1281,6 +1537,7 @@
     form.disabled = true; barre('Enregistrement…'); boutons(true);
     google.script.run.withSuccessHandler(function (s) {
       etat.modifs = {}; etat.prop = null; recevoirConvocations(s);
+      if (etat.ecran === 'messages') { chargerMessages(); return; }
       var y = window.pageYOffset; if (etat.ecran === 'designations') ecranDesignations(); else ecranConvocations(); window.scrollTo(0, y);
       barre(lignes.length + ' rencontre' + (lignes.length > 1 ? 's enregistrées ✓' : ' enregistrée ✓'), 'fait');
     }).withFailureHandler(function (e) { form.disabled = false; boutons(false); barre(e.message, 'rate'); }).enregistrerConvocations(etat.code, lignes);

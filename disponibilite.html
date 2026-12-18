@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes disponibilités — Championnats par équipes</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <style id="antiCadre">html { display: none; }</style>
+  <script>if (window.top === window.self) document.getElementById('antiCadre').remove(); else window.top.location = window.self.location.href;</script>
+  <script>
+  // google.script.run → POST https://script.google.com/macros/s/AKfycbwWOgbToxFkCXC7RzLW2PcpXbcIqx6iKJl-AAVjyvb6ODzKXkhEnluYk7I8JHl-LLtQRw/exec  (corps texte : pas de requête préalable CORS)
+  window.google = { script: { run: (function () {
+    var API = "https://script.google.com/macros/s/AKfycbwWOgbToxFkCXC7RzLW2PcpXbcIqx6iKJl-AAVjyvb6ODzKXkhEnluYk7I8JHl-LLtQRw/exec";
+    function runner(ok, ko) {
+      return new Proxy({}, { get: function (_, nom) {
+        if (nom === 'withSuccessHandler') return function (f) { return runner(f, ko); };
+        if (nom === 'withFailureHandler') return function (f) { return runner(ok, f); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(API, { method: 'POST', body: JSON.stringify({ fn: nom, args: args }) })
+            .then(function (r) { if (!r.ok) throw new Error('Serveur indisponible (' + r.status + '). Réessayez.'); return r.json(); })
+            .then(function (x) { if (x.erreur) { ko && ko(new Error(x.erreur)); } else { ok && ok(x.resultat); } })
+            .catch(function (e) { ko && ko(e instanceof Error && e.message ? e : new Error('Connexion impossible. Vérifiez le réseau et réessayez.')); });
+        };
+      } });
+    }
+    return runner(null, null);
+  })() } };
+  </script>
+  <link rel="icon" href="logo.png">
+  <style>
+  /* Couleurs de la FRMT : vert du logo, rouge de la balle, vert lime de l'étoile. */
+  :root {
+    --vert-fonce: #0a4a2a; --vert: #0f6b3a; --vert-vif: #1f8f4e; --lime: #8cc63f; --rouge: #c8202f;
+    --vert-clair: #e7f3ea; --rouge-clair: #fdecee; --ambre: #9a5b00;
+    --texte: #16201a; --gris: #66716b; --ligne: #e2e8e4; --fond: #f2f5f3; --carte: #ffffff;
+    --ombre: 0 1px 2px rgba(10, 40, 25, .06), 0 4px 14px rgba(10, 40, 25, .05);
+    --rayon: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--texte); background: var(--fond); font-size: 15px; line-height: 1.4; }
+  button { font: inherit; }
+
+  /* En-tête */
+  .entete { background: linear-gradient(135deg, var(--vert-fonce) 0%, var(--vert) 55%, var(--vert-vif) 100%); color: #fff; }
+  .entete-in { max-width: 1080px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+  .logo { width: 58px; height: 58px; flex: none; background: #fff; border-radius: 50%; padding: 3px; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); }
+  .titres { min-width: 0; }
+  .federation { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; font-weight: 600; }
+  .entete h1 { margin: 2px 0 0; font-size: 19px; line-height: 1.2; font-weight: 750; letter-spacing: -.01em; }
+  .entete .sous { margin-top: 2px; font-size: 13px; opacity: .85; }
+  .lisere { height: 4px; background: linear-gradient(90deg, var(--rouge) 0 30%, var(--lime) 30% 100%); }
+  @media (min-width: 760px) {
+    .entete-in { padding: 18px 20px; gap: 18px; }
+    .logo { width: 76px; height: 76px; }
+    .entete h1 { font-size: 26px; }
+    .federation { font-size: 12px; }
+  }
+
+  main { max-width: 1080px; margin: 0 auto; padding: 14px 12px 28px; }
+
+  /* Choix du championnat */
+  .championnats { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -2px; scrollbar-width: none; }
+  .championnats::-webkit-scrollbar { display: none; }
+  .champ { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-width: 148px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); cursor: pointer; box-shadow: var(--ombre); }
+  .champ .petit { font-size: 11px; color: var(--gris); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .champ .nom { font-weight: 700; font-size: 15px; }
+  .champ.actif { background: var(--vert); border-color: var(--vert); color: #fff; }
+  .champ.actif .petit { color: rgba(255, 255, 255, .8); }
+  .champ:disabled { cursor: not-allowed; box-shadow: none; background: #eceeed; color: #9aa29e; filter: grayscale(1); }
+  .champ:disabled .petit { color: #a7aeaa; }
+  .bientot { font-size: 11px; font-weight: 600; color: #8a928e; background: #dfe2e0; border-radius: 999px; padding: 1px 8px; margin-top: 3px; }
+
+  .titreChamp { margin: 10px 2px 12px; }
+  .titreChamp h2 { margin: 0; font-size: 20px; line-height: 1.25; color: var(--vert-fonce); font-weight: 750; letter-spacing: -.01em; text-transform: none; }
+  .titreChamp p { margin: 3px 0 0; color: var(--gris); font-size: 13px; }
+
+  /* Filtres : tableaux et journées */
+  .filtres { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 10px 12px; box-shadow: var(--ombre); margin-bottom: 14px; }
+  .groupe { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  .groupe + .groupe { border-top: 1px solid var(--ligne); }
+  .groupe .lib { flex: none; width: 82px; font-size: 12px; color: var(--gris); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
+  .puces { display: flex; gap: 6px; overflow-x: auto; padding: 3px 0; scrollbar-width: none; }
+  .puces::-webkit-scrollbar { display: none; }
+  .puces button { flex: none; border: 1px solid var(--ligne); background: #fff; color: var(--texte); border-radius: 999px; padding: 6px 13px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .puces button:hover { border-color: var(--vert-vif); }
+  .puces button.actif { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 650; }
+  @media (max-width: 480px) { .groupe .lib { width: 64px; font-size: 11px; } }
+
+  .etatMaj { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 12px; flex-wrap: wrap; }
+  .etatMaj h3 { margin: 0; font-size: 18px; font-weight: 750; }
+  .etatMaj .format { font-size: 12px; color: var(--vert); background: var(--vert-clair); border-radius: 999px; padding: 2px 9px; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+  .direct { font-size: 12px; color: var(--gris); display: inline-flex; align-items: center; gap: 6px; }
+  .direct::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--vert-vif); box-shadow: 0 0 0 0 rgba(31, 143, 78, .5); animation: onde 2s infinite; }
+  @keyframes onde { 70% { box-shadow: 0 0 0 7px rgba(31, 143, 78, 0); } 100% { box-shadow: 0 0 0 0 rgba(31, 143, 78, 0); } }
+
+  /* Poules */
+  .poules { display: grid; gap: 14px; }
+  @media (min-width: 860px) { .poules { grid-template-columns: 1fr 1fr; align-items: start; } }
+  .poule { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; }
+  .poule > header { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 14px; background: linear-gradient(90deg, var(--vert-clair), #fff); border-bottom: 1px solid var(--ligne); }
+  .poule > header h4 { margin: 0; font-size: 15px; color: var(--vert-fonce); font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+  .poule .corps { padding: 10px 12px 12px; }
+  .sousTitre { font-size: 11px; color: var(--gris); text-transform: uppercase; letter-spacing: .08em; font-weight: 650; margin: 8px 2px 6px; }
+
+  /* Rencontre */
+  .renc { border: 1px solid var(--ligne); border-radius: 12px; padding: 9px 11px; margin-bottom: 8px; background: #fff; }
+  .renc.en_cours { border-color: #f1b8bf; box-shadow: inset 3px 0 var(--rouge); }
+  .renc-haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .quand { font-size: 12px; color: var(--gris); }
+  .eq { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; padding: 2px 0; }
+  .eq .nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eq .pts { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.4ch; text-align: right; font-size: 18px; }
+  .eq.gagne .nom { font-weight: 750; }
+  .eq.perd { color: var(--gris); }
+  .eq.perd .pts { font-weight: 600; }
+  .renc-bas { font-size: 12px; color: var(--gris); margin-top: 3px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; letter-spacing: .02em; }
+  .badge.en_cours { background: var(--rouge-clair); color: var(--rouge); }
+  .badge.en_cours::before { content: "● "; animation: pulse 1.4s infinite; }
+  .badge.terminee { background: var(--vert-clair); color: var(--vert); }
+  .badge.programmee, .badge.reportee { background: #eef1ef; color: var(--gris); }
+  .badge.forfait { background: #fff3e0; color: var(--ambre); }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  details summary { cursor: pointer; font-size: 13px; color: var(--vert); margin-top: 6px; font-weight: 600; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; }
+  details[open] summary::before { content: "▾ "; }
+
+  /* Tableaux */
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 5px; text-align: center; border-bottom: 1px solid var(--ligne); font-size: 14px; }
+  th { font-size: 11px; color: var(--gris); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+  td.equipe, th.equipe { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  .classement td.rang { width: 2.2em; }
+  .classement .rond { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #eef1ef; color: var(--gris); }
+  .classement tr.qualifie .rond { background: var(--vert); color: #fff; }
+  .classement tr.qualifie td.equipe { font-weight: 750; color: var(--vert-fonce); }
+  .classement td.pts { font-weight: 800; }
+  @media (max-width: 420px) { .opt { display: none; } th, td { padding: 7px 3px; } }
+  .legende { font-size: 12px; color: var(--gris); margin: 6px 2px 0; display: flex; align-items: center; gap: 6px; }
+  .legende .rond { width: 10px; height: 10px; border-radius: 50%; background: var(--vert); display: inline-block; }
+  .matchs { margin-top: 4px; }
+  .matchs td { font-size: 13px; padding: 5px 4px; }
+  .matchs td.code { color: var(--gris); width: 2.6em; font-weight: 650; }
+  .matchs td.j { text-align: left; }
+  .matchs td.j.gagne { font-weight: 700; }
+  .matchs td:last-child { white-space: nowrap; text-align: right; }
+  @media (max-width: 480px) { .federation { font-size: 10px; letter-spacing: .06em; } .entete h1 { font-size: 18px; } }
+
+  .compo { margin-top: 10px; border-top: 1px solid var(--ligne); padding-top: 4px; }
+  .equipeCompo { font-size: 13px; padding: 7px 0; border-top: 1px dashed var(--ligne); }
+  .equipeCompo:first-of-type { border-top: 0; }
+  .equipeCompo b { color: var(--vert-fonce); }
+
+  .phaseFinale { margin-top: 18px; }
+  .phaseFinale h4 { font-size: 15px; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .06em; margin: 0 2px 8px; }
+  /* Tableau final (élimination directe) : une colonne par tour, défilement horizontal sur téléphone. */
+  .tf { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+  .tf-tour { flex: 0 0 196px; display: flex; flex-direction: column; }
+  .tf-nom { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; margin: 0 2px 6px; }
+  .tf-matchs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+  .tf-match { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; box-shadow: var(--ombre); overflow: hidden; }
+  .tf-match.bye { opacity: .75; }
+  .tf-quand { font-size: 11px; color: var(--gris); padding: 4px 9px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
+  .tf-eq { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; font-size: 14px; }
+  .tf-eq + .tf-eq { border-top: 1px solid var(--ligne); }
+  .tf-eq .nom { min-width: 0; overflow-wrap: anywhere; }
+  .tf-eq .nom.aDefinir { color: var(--gris); font-style: italic; }
+  .tf-eq .nom small { display: block; font-style: normal; font-size: 11px; color: var(--vert-vif); }
+  .tf-eq.gagne { font-weight: 700; background: var(--vert-clair); }
+  .tf-eq.perd .nom { color: var(--gris); }
+  .tf-eq.exempt .nom { color: var(--gris); }
+  .tf-eq .pts { font-weight: 700; white-space: nowrap; }
+  .tf-champion { flex-basis: 170px; }
+  .note { font-size: 13px; color: var(--gris); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+
+  /* Éléments communs (page de saisie) */
+  .barre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+  select, input[type=text], input[type=password] { font: inherit; padding: 9px 11px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
+  select:focus, input:focus { outline: 2px solid var(--lime); outline-offset: 0; border-color: var(--vert-vif); }
+  .discret { color: var(--gris); font-size: 13px; }
+  .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 12px; margin-bottom: 12px; box-shadow: var(--ombre); }
+  h2 { font-size: 15px; margin: 18px 0 8px; color: var(--vert); text-transform: uppercase; letter-spacing: .6px; }
+  .vide { color: var(--gris); text-align: center; padding: 18px; }
+  .erreur { background: var(--rouge-clair); color: var(--rouge); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .ok { background: var(--vert-clair); color: var(--vert); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .msg:empty { display: none; }
+  .msg { margin: 8px 0 0; color: var(--gris); font-size: 14px; }
+  .btn { font: inherit; border: 0; border-radius: 10px; padding: 10px 15px; background: var(--vert); color: #fff; cursor: pointer; font-weight: 650; }
+  .btn:hover { background: var(--vert-vif); }
+  .btn.secondaire { background: #eef1ef; color: var(--texte); }
+  .btn.danger { background: var(--rouge-clair); color: var(--rouge); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .grille2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .pied { max-width: 1080px; margin: 0 auto; padding: 18px 16px 30px; display: flex; align-items: center; gap: 10px; color: var(--gris); font-size: 12px; border-top: 1px solid var(--ligne); }
+  .pied img { width: 30px; height: 30px; }
+
+  /* Dans une iframe : fond transparent, pas de marge inutile ; ?entete=non masque l'en-tête et le pied FRMT. */
+  body.integre { background: transparent; }
+  body.integre main { padding: 8px 2px 12px; }
+  body.sansEntete .entete, body.sansEntete .pied { display: none; }
+
+  /* Résultats / Convocations (live) et onglets de l'administration */
+  .vues { display: flex; gap: 6px; background: #e4ebe6; border-radius: 12px; padding: 4px; margin: 0 0 12px; }
+  .vues[hidden], .filtres[hidden] { display: none; }
+  .vues button { flex: 1; border: 0; background: transparent; color: var(--gris); border-radius: 9px; padding: 9px 10px; font-weight: 650; font-size: 14px; cursor: pointer; }
+  .vues button.actif { background: #fff; color: var(--vert-fonce); box-shadow: var(--ombre); }
+
+  /* Convocations : filtres Grade, Ville, Club */
+  .cvf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cvf label { font-size: 12px; color: var(--gris); min-width: 0; }
+  .cvf label:first-child { grid-column: 1 / -1; }
+  .cvf select { display: block; width: 100%; margin-top: 2px; font-size: 16px; height: 42px; padding: 6px 9px; }
+  @media (min-width: 640px) { .cvf { grid-template-columns: 1.6fr 1fr 1fr; } .cvf label:first-child { grid-column: auto; } }
+  .cvf-bilan { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 2px 12px; font-size: 14px; }
+  .cvf-bilan button { border: 0; background: none; padding: 5px 0; font: inherit; font-weight: 600; color: var(--vert); text-decoration: underline; cursor: pointer; text-align: left; }
+
+  /* Convocations : programme par journée, puis par tableau */
+  .cv-jour { margin-top: 14px; }
+  .cv-jour h3 { margin: 0 2px 8px; font-size: 17px; font-weight: 750; color: var(--vert-fonce); }
+  .cv-jour h3 span { font-size: 13px; font-weight: 500; color: var(--gris); margin-left: 4px; }
+  .cv-tab { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; margin-bottom: 12px; }
+  .cv-tab h4 { margin: 0; padding: 9px 14px; font-size: 14px; color: #fff; background: var(--vert); }
+  .cv th, .cv td { text-align: left; padding: 8px 12px; }
+  .cv-quand { width: 30%; }
+  .cv-renc { width: 30%; font-weight: 700; }
+  .cv-renc span { font-size: 12px; font-weight: 400; color: var(--gris); white-space: nowrap; }
+  .cv-lieu { width: 14%; }
+  .cv-ja.tbc { color: var(--ambre); font-weight: 700; }
+  .cv-report { color: var(--rouge); }
+  .cv-quand small { display: block; font-size: 12px; color: var(--gris); }
+  .cv-reportee .cv-renc { color: var(--gris); }
+  .cv-ja.cv-sans::before { content: none; }
+  @media screen and (max-width: 640px) {
+    .cv tr:first-child { display: none; }
+    .cv tr { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; padding: 9px 14px; border-bottom: 1px solid var(--ligne); }
+    .cv tr:last-child { border-bottom: 0; }
+    .cv td { border: 0; padding: 0; width: auto; }
+    .cv-quand { grid-column: 1 / -1; font-size: 13px !important; color: var(--gris); }
+    .cv-renc { grid-column: 1 / -1; font-size: 16px !important; }
+    .cv-lieu, .cv-ja { font-size: 13px !important; }
+    .cv-lieu::before { content: "Lieu : "; color: var(--gris); }
+    .cv-ja::before { content: "JA : "; color: var(--gris); font-weight: 400; }
+  }
+
+  /* État des désignations (administration) */
+  .ds th, .ds td { text-align: right; padding: 8px 10px; font-variant-numeric: tabular-nums; }
+  .ds td { white-space: nowrap; }
+  .ds th:first-child, .ds td:first-child { text-align: left; white-space: normal; font-weight: 650; }
+  .ds .zero td { color: var(--ambre); }
+  @media screen and (max-width: 759px) { .ds .opt { display: none; } .ds th, .ds td { padding: 8px 6px; font-size: 13px; } .ds th { font-size: 11px; } }
+
+  /* Bouton Imprimer */
+  .puces button.imprBtn[data-p="tous"] { background: var(--vert-clair); border-color: #cfe5d6; color: var(--vert-fonce); font-weight: 650; }
+  .puces button.imprBtn:disabled { opacity: .5; cursor: wait; }
+  #imprMsg { white-space: nowrap; }
+
+  /* Vue d'impression (A4) : cachée à l'écran. */
+  #impression { display: none; }
+  @media print {
+    @page { size: A4; margin: 11mm 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 10pt; }
+    body.impr .entete, body.impr main, body.impr .pied { display: none !important; }
+    body.impr #impression { display: block; }
+    /* Impression sans les boutons (Ctrl+P) : on retire les filtres et les éléments interactifs. */
+    body:not(.impr) .filtres, body:not(.impr) .vues, body:not(.impr) .championnats, body:not(.impr) .compo { display: none; }
+
+    .pr-entete { display: flex; align-items: center; gap: 12px; border-bottom: 3px solid var(--vert); padding-bottom: 8px; margin-bottom: 10px; }
+    .pr-entete img { width: 52px; height: 52px; }
+    .pr-entete > div:nth-child(2) { flex: 1; }
+    .pr-fed { font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; color: var(--gris); font-weight: 600; }
+    .pr-titre { font-size: 15pt; font-weight: 750; color: var(--vert-fonce); line-height: 1.2; }
+    .pr-sous { font-size: 11pt; font-weight: 650; color: var(--rouge); margin-top: 2px; }
+    .pr-edite { font-size: 8pt; color: var(--gris); align-self: flex-end; white-space: nowrap; }
+
+    #impression .cv-jour h3 { font-size: 12pt; margin: 6px 0; break-after: avoid; }
+    #impression .cv-jour h3 span { font-size: 10pt; }
+    #impression .cv-tab { break-inside: avoid; page-break-inside: avoid; box-shadow: none; border-radius: 6px; margin-bottom: 7px; }
+    #impression .cv-tab h4 { font-size: 10.5pt; padding: 4px 9px; }
+    #impression .cv th { font-size: 7.5pt; padding: 3px 9px; }
+    #impression .cv td { font-size: 9.5pt; padding: 3.5px 9px; }
+    #impression .cv-renc span { font-size: 8pt; }
+    #impression .cv-quand { width: 28%; }
+    #impression .cv-renc { width: 29%; }
+    #impression .cv-lieu { width: 12%; }
+    #impression .cv-ja { white-space: nowrap; }
+    #impression .ds th { font-size: 7.5pt; padding: 3px 6px; }
+    #impression .ds td { font-size: 9pt; padding: 3.5px 6px; }
+    #impression .ds tr { break-inside: avoid; }
+    #impression .dsRecap td:nth-child(-n+5), #impression .dsRecap th:nth-child(-n+5) { text-align: left; }
+    #impression .dsRecap .dsJour { background: #eef4f0; font-weight: 700; color: var(--vert-fonce); }
+
+    .pr-tab.saut { break-before: page; page-break-before: always; }
+    .pr-tab h2 { margin: 4px 0 8px; font-size: 13pt; color: #fff; background: var(--vert); padding: 5px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; }
+    .pr-tab h2 span { font-size: 9pt; font-weight: 500; opacity: .85; margin-left: 6px; }
+    .pr-poule { break-inside: avoid; page-break-inside: avoid; border: 1px solid var(--ligne); border-radius: 8px; padding: 6px 8px 4px; margin-bottom: 8px; }
+    .pr-poule h3 { margin: 0 0 4px; font-size: 10.5pt; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .05em; }
+    .pr-rencs { margin-bottom: 4px; }
+    .pr-rencs td { font-size: 9.5pt; padding: 3px 4px; border-bottom: 0; vertical-align: top; }
+    .pr-rencs tr.pr-r td { border-top: 1px solid var(--ligne); }
+    .pr-rencs tr.pr-r:first-child td { border-top: 0; }
+    .pr-quand { width: 18%; text-align: left; color: var(--gris); font-size: 8.5pt !important; }
+    .pr-quand span { font-size: 8pt; }
+    .pr-a { text-align: right; width: 26%; }
+    .pr-b { text-align: left; width: 26%; }
+    .pr-a.g, .pr-b.g { font-weight: 750; }
+    .pr-sc { width: 11%; font-weight: 800; white-space: nowrap; }
+    .pr-st { width: 13%; text-align: right; color: var(--gris); font-size: 8pt !important; }
+    .pr-m td { padding-top: 0 !important; text-align: left; font-size: 8.5pt !important; color: #333; }
+    .pr-m div { padding: 1px 0; }
+    .pr-m b { color: var(--gris); display: inline-block; min-width: 2.2em; }
+    .pr-m i { color: var(--gris); }
+    .pr-score { font-weight: 650; white-space: nowrap; }
+    .pr-tour td { text-align: left; font-size: 8.5pt !important; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; padding-top: 6px !important; }
+    .pr-vide { margin: 2px 0 4px; font-size: 8.5pt; color: var(--gris); }
+    #impression .classement th, #impression .classement td { padding: 3px 4px; font-size: 9pt; }
+    #impression .classement .rond { width: 17px; height: 17px; font-size: 8.5pt; }
+    .pr-legende { font-size: 8pt; color: var(--gris); margin: 2px 0; display: flex; align-items: center; gap: 5px; }
+    .pr-legende .rond { width: 8px; height: 8px; border-radius: 50%; background: var(--vert); display: inline-block; }
+    .pr-note { font-size: 8.5pt; color: var(--gris); margin: 4px 0 0; }
+  }
+</style>
+
+  <style>
+    main { max-width: 640px; }
+    .dpWE { margin: 0; font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--vert-fonce); }
+    .dpEtat { margin: 4px 0 0; font-size: 14px; color: var(--gris); }
+    .dpChoix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .dpChoix button { min-height: 50px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); font-weight: 650; cursor: pointer; }
+    .dpChoix button:disabled { opacity: .55; cursor: default; }
+    .dpChoix button[aria-pressed="true"] { opacity: 1; color: #fff; background: var(--vert); border-color: var(--vert); }
+    .dpChoix button[data-v="non"][aria-pressed="true"] { background: var(--rouge); border-color: var(--rouge); }
+  </style>
+</head>
+<body>
+  <header class="entete">
+    <div class="entete-in">
+      <img class="logo" src="logo.png" alt="FRMT">
+      <div class="titres">
+        <div class="federation">Fédération Royale Marocaine de Tennis</div>
+        <h1>Mes disponibilités</h1>
+        <div class="sous">Juges-arbitres, championnats du Maroc par équipes</div>
+      </div>
+    </div>
+    <div class="lisere"></div>
+  </header>
+  <main id="app"><p class="vide">Chargement…</p></main>
+<script>
+  // Page publique ouverte avec le lien personnel d'un juge-arbitre : elle ne montre que ses propres réponses.
+  (function () {
+    var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })(), code = PARAMS.code, vue = null, app = document.getElementById('app');
+    var JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function jour(iso, annee) { var d = new Date(iso + 'T12:00:00Z'), n = d.getUTCDate(); return JOURS[d.getUTCDay()] + ' ' + (n === 1 ? '1er' : n) + ' ' + MOIS[d.getUTCMonth()] + (annee ? ' ' + d.getUTCFullYear() : ''); }
+    function titre(p) {
+      if (p.debut === p.fin) return jour(p.debut, true);
+      var long = (Date.parse(p.fin) - Date.parse(p.debut)) / 864e5 > 1;
+      return (long ? 'Du ' + jour(p.debut).toLowerCase() : jour(p.debut)) + (long ? ' au ' : ' et ') + jour(p.fin, true).toLowerCase();
+    }
+
+    // Le code est retiré de la barre d'adresse et gardé dans cet onglet (rechargement possible).
+    try { if (code) sessionStorage.setItem('code_dispo', code); else code = sessionStorage.getItem('code_dispo') || ''; } catch (e) { /* stockage refusé */ }
+    try { if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) { /* page Apps Script */ }
+
+    function carte(p) {
+      var r = p.reponse, bloque = p.commence, sansNon = p.designe && r !== 'non';
+      var etat = p.commence ? 'Ce week-end a commencé : la réponse ne peut plus être changée ici.'
+        : sansNon ? 'Vous avez une désignation ce week-end. En cas d\'empêchement, appelez la fédération.'
+          : r ? 'Réponse enregistrée. Vous pouvez la changer jusqu\'à la veille.' : 'En attente de votre réponse.';
+      function b(v, t, off) { return '<button type="button" data-p="' + esc(p.id) + '" data-v="' + v + '" aria-pressed="' + (r === v) + '"' + (off ? ' disabled' : '') + '>' + (r === v ? '✓ ' : '') + t + '</button>'; }
+      return '<section class="carte"><h2 class="dpWE">' + esc(titre(p)) + '</h2><p class="dpEtat">' + etat + '</p>'
+        + '<div class="dpChoix">' + b('oui', 'Disponible', bloque) + b('non', 'Pas disponible', bloque || sansNon) + '</div>'
+        + '<p class="msg" data-msg="' + esc(p.id) + '" role="status"></p></section>';
+    }
+
+    function rendre() {
+      app.innerHTML = '<p>Bonjour <b>' + esc(vue.nom) + '</b>, indiquez vos disponibilités pour chaque week-end.</p>'
+        + (vue.periodes.length ? vue.periodes.map(carte).join('') : '<p class="vide">Aucun week-end à venir pour le moment.</p>');
+      Array.prototype.forEach.call(app.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { repondre(b.getAttribute('data-p'), b.getAttribute('data-v')); }; });
+    }
+    function dire(p, cls, txt) { var m = app.querySelector('[data-msg="' + p + '"]'); if (m) { m.className = 'msg ' + cls; m.textContent = txt; } }
+
+    function repondre(p, v) {
+      Array.prototype.forEach.call(app.querySelectorAll('[data-v]'), function (b) { b.disabled = true; });
+      dire(p, '', 'Enregistrement…');
+      google.script.run.withSuccessHandler(function (s) { vue = JSON.parse(s); rendre(); dire(p, 'ok', 'Merci, votre réponse est enregistrée.'); })
+        .withFailureHandler(function (e) { rendre(); dire(p, 'erreur', e.message); }).repondreDispo(code, p, v);
+    }
+
+    if (!code) app.innerHTML = '<p class="erreur">Ouvrez le lien personnel reçu par WhatsApp.</p>';
+    else google.script.run.withSuccessHandler(function (s) { vue = JSON.parse(s); rendre(); })
+      .withFailureHandler(function (e) { app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; }).dispoJA(code);
+  })();
+</script>
+</body>
+</html>
