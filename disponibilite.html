@@ -333,6 +333,8 @@
     main { max-width: 640px; }
     .dpWE { margin: 0; font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--vert-fonce); }
     .dpEtat { margin: 4px 0 0; font-size: 14px; color: var(--gris); }
+    .dpTel { display: block; width: 100%; margin: 6px 0 12px; font: inherit; font-size: 18px; height: 50px; padding: 6px 12px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); }
+    .dpAutre { border: 0; background: none; padding: 8px 0; color: var(--vert); font-weight: 650; text-decoration: underline; cursor: pointer; }
     .dpChoix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .dpChoix button { min-height: 50px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; color: var(--texte); font-weight: 650; cursor: pointer; }
     .dpChoix button:disabled { opacity: .55; cursor: default; }
@@ -354,7 +356,8 @@
   </header>
   <main id="app"><p class="vide">Chargement…</p></main>
 <script>
-  // Page publique ouverte avec le lien personnel d'un juge-arbitre : elle ne montre que ses propres réponses.
+  // Page publique ouverte avec le lien personnel d'un juge-arbitre, ou avec le lien commun et son numéro de téléphone.
+  // Elle ne montre que ses propres réponses.
   (function () {
     var PARAMS = (function () { var q = new URLSearchParams(location.search); return { r: q.get('r') || '', code: q.get('code') || '', t: q.get('t') || '' }; })(), code = PARAMS.code, vue = null, app = document.getElementById('app');
     var JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -368,8 +371,10 @@
       return (long ? 'Du ' + jour(p.debut).toLowerCase() : jour(p.debut)) + (long ? ' au ' : ' et ') + jour(p.fin, true).toLowerCase();
     }
 
-    // Le code est retiré de la barre d'adresse et gardé dans cet onglet (rechargement possible).
-    try { if (code) sessionStorage.setItem('code_dispo', code); else code = sessionStorage.getItem('code_dispo') || ''; } catch (e) { /* stockage refusé */ }
+    // Le code est retiré de la barre d'adresse et gardé dans ce téléphone : le JA est reconnu la fois suivante.
+    function garder(c) { code = c; try { if (c) localStorage.setItem('code_dispo', c); else localStorage.removeItem('code_dispo'); } catch (e) { /* stockage refusé */ } }
+    var duLien = !!code;
+    if (!code) try { code = localStorage.getItem('code_dispo') || ''; } catch (e) { /* stockage refusé */ }
     try { if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) { /* page Apps Script */ }
 
     function carte(p) {
@@ -385,7 +390,9 @@
 
     function rendre() {
       app.innerHTML = '<p>Bonjour <b>' + esc(vue.nom) + '</b>, indiquez vos disponibilités pour chaque week-end.</p>'
-        + (vue.periodes.length ? vue.periodes.map(carte).join('') : '<p class="vide">Aucun week-end à venir pour le moment.</p>');
+        + (vue.periodes.length ? vue.periodes.map(carte).join('') : '<p class="vide">Aucun week-end à venir pour le moment.</p>')
+        + '<button type="button" class="dpAutre" id="autre">Ce n\'est pas moi</button>';
+      document.getElementById('autre').onclick = function () { garder(''); vue = null; demanderNumero(''); };
       Array.prototype.forEach.call(app.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { repondre(b.getAttribute('data-p'), b.getAttribute('data-v')); }; });
     }
     function dire(p, cls, txt) { var m = app.querySelector('[data-msg="' + p + '"]'); if (m) { m.className = 'msg ' + cls; m.textContent = txt; } }
@@ -397,9 +404,27 @@
         .withFailureHandler(function (e) { rendre(); dire(p, 'erreur', e.message); }).repondreDispo(code, p, v);
     }
 
-    if (!code) app.innerHTML = '<p class="erreur">Ouvrez le lien personnel reçu par WhatsApp.</p>';
-    else google.script.run.withSuccessHandler(function (s) { vue = JSON.parse(s); rendre(); })
-      .withFailureHandler(function (e) { app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>'; }).dispoJA(code);
+    function demanderNumero(erreur) {
+      app.innerHTML = '<form class="carte" id="qui"><label for="tel"><b>Votre numéro de téléphone</b></label>'
+        + '<p class="dpEtat">Celui que la fédération utilise pour vous joindre.</p>'
+        + '<input class="dpTel" id="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78" maxlength="25" required>'
+        + '<button class="btn" type="submit" id="ok">Continuer</button><p class="msg' + (erreur ? ' erreur' : '') + '" id="info" role="status">' + esc(erreur) + '</p></form>';
+      document.getElementById('qui').onsubmit = function (e) {
+        e.preventDefault();
+        var ok = document.getElementById('ok'), info = document.getElementById('info');
+        ok.disabled = true; info.className = 'msg'; info.textContent = 'Recherche…';
+        google.script.run.withSuccessHandler(function (s) { var x = JSON.parse(s); garder(x.code); vue = x.vue; rendre(); window.scrollTo(0, 0); })
+          .withFailureHandler(function (err) { ok.disabled = false; info.className = 'msg erreur'; info.textContent = err.message; }).identifierJA(document.getElementById('tel').value);
+      };
+    }
+
+    if (!code) demanderNumero('');
+    else google.script.run.withSuccessHandler(function (s) { garder(code); vue = JSON.parse(s); rendre(); })
+      .withFailureHandler(function (e) {
+        // Lien changé ou JA retiré : le numéro de téléphone reste possible. Une panne de réseau n'efface rien.
+        if (/pas valable/.test(e.message)) { garder(''); demanderNumero(duLien ? 'Ce lien n\'est plus valable. Entrez votre numéro de téléphone.' : ''); }
+        else app.innerHTML = '<p class="erreur">' + esc(e.message) + '</p>';
+      }).dispoJA(code);
   })();
 </script>
 </body>

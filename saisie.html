@@ -881,12 +881,13 @@
     // ---- Disponibilités ------------------------------------------------------
     /** Week-ends pas encore commencés, les seuls auxquels un JA peut répondre. */
     function ouvertes(d) { return d.periodes.filter(function (p) { return !p.commence; }); }
+    function vagues(d, nom) { return ouvertes(d).map(function (p) { return dernier(d, nom, p.id); }).filter(Boolean).sort(function (a, b) { return a.le < b.le ? -1 : 1; }); }
     /** etat : 'envoyer' (jamais demandé), 'relancer' (demandé, sans réponse) ou 'repondu'. */
     function dispo(d, ja) {
       var sans = ouvertes(d).filter(function (p) { return !p.reponses[cle(ja.nom)]; });
-      var envois = ouvertes(d).map(function (p) { return dernier(d, ja.nom, p.id); }).filter(Boolean).sort(function (a, b) { return a.le < b.le ? -1 : 1; });
-      var e = envois[envois.length - 1];
-      return { sans: sans, etat: !sans.length ? 'repondu' : sans.every(function (p) { return dernier(d, ja.nom, p.id); }) ? 'relancer' : 'envoyer', le: e ? e.le : '', envoi: e ? e.envoi : '' };
+      // Le message au groupe compte comme une demande, mais ne s'annule que sur la carte du groupe.
+      var perso = vagues(d, ja.nom), e = perso[perso.length - 1], tous = perso.concat(vagues(d, d.groupe)).sort(function (a, b) { return a.le < b.le ? -1 : 1; }), der = tous[tous.length - 1];
+      return { sans: sans, etat: !sans.length ? 'repondu' : sans.every(function (p) { return dernier(d, ja.nom, p.id) || dernier(d, d.groupe, p.id); }) ? 'relancer' : 'envoyer', le: der ? der.le : '', envoi: e ? e.envoi : '' };
     }
     function weekend(p) { return p.debut === p.fin ? Convo.jourLong(p.debut).toLowerCase() : Convo.jourLong(p.debut).toLowerCase() + ' et ' + Convo.jourLong(p.fin).toLowerCase(); }
     function periode(p) { return (Date.parse(p.fin) - Date.parse(p.debut)) / 864e5 > 1 ? 'du ' + Convo.jourLong(p.debut).toLowerCase() + ' au ' + Convo.jourLong(p.fin).toLowerCase() : weekend(p); }
@@ -899,12 +900,22 @@
         + '\n\nOuvrez ce lien, puis touchez « Disponible » ou « Pas disponible » :\n' + ja.lien
         + '\n\nCe lien est personnel et reste le même toute la saison.' + fin(d);
     }
+    /** Message commun : { relance, le, envoi, sansNumero (JA qui ne peuvent pas entrer avec leur numéro), texte, lignes }. */
+    function groupe(d) {
+      var l = ouvertes(d), v = vagues(d, d.groupe), e = v[v.length - 1], relance = !!l.length && l.every(function (p) { return dernier(d, d.groupe, p.id); });
+      return { relance: relance, le: e ? e.le : '', envoi: e ? e.envoi : '', lignes: l.map(function (p) { return { type: 'dispos', objet: p.id }; }),
+        sansNumero: d.jas.filter(function (ja) { return !ja.tel || d.jas.some(function (x) { return x !== ja && x.tel === ja.tel; }); }).map(function (ja) { return ja.nom; }),
+        texte: !l.length ? '' : 'Bonjour à tous,\n\n'
+          + (relance ? 'Rappel : si vous n\'avez pas encore répondu, merci de m\'indiquer' : 'Merci de m\'indiquer') + ' vos disponibilités de juge-arbitre pour les championnats par équipes :\n'
+          + l.map(function (p) { return '- ' + periode(p); }).join('\n')
+          + '\n\nOuvrez ce lien, entrez votre numéro de téléphone, puis touchez « Disponible » ou « Pas disponible » :\n' + d.lienCommun + fin(d) };
+    }
     function dispoANoter(d, ja) { var x = dispo(d, ja); return (x.sans.length ? x.sans : ouvertes(d)).map(function (p) { return { type: 'dispos', objet: p.id }; }); }
 
     function adresse(tel, texte) { return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texte); }
 
     return { cle: cle, journee: journee, lignes: lignes, designations: designations, texteDesignations: texteDesignations, aNoter: aNoter,
-      ouvertes: ouvertes, dispo: dispo, periode: periode, texteDispo: texteDispo, dispoANoter: dispoANoter, adresse: adresse };
+      ouvertes: ouvertes, dispo: dispo, periode: periode, texteDispo: texteDispo, groupe: groupe, dispoANoter: dispoANoter, adresse: adresse };
   })();
 </script>
 
@@ -1398,11 +1409,13 @@
   /** Carte d'un JA. x = { nom, tel, titre, detail, etat (classe), texte, relance, lignes, bouton, envoi, marquer } */
   function carteMessage(x, i) {
     var actif = x.tel && x.texte;
-    return '<div class="msLigne"><div class="cvNom"><b>' + esc(x.nom) + '</b> <span class="discret">' + esc(x.ville || '') + '</span><span class="cvRepere ' + x.classe + '">' + esc(x.etat) + '</span></div>'
+    if (x.groupe) actif = !!x.texte;
+    return '<div class="msLigne"><div class="cvNom"><b>' + esc(x.titre || x.nom) + '</b> <span class="discret">' + esc(x.ville || '') + '</span><span class="cvRepere ' + x.classe + '">' + esc(x.etat) + '</span></div>'
       + x.detail
-      + (x.tel ? '' : '<p class="msAlerte">Téléphone absent ou illisible dans l\'onglet Officiels.</p>')
+      + (x.tel || x.groupe ? '' : '<p class="msAlerte">Téléphone absent ou illisible dans l\'onglet Officiels.</p>')
       + '<div class="actions">'
       + (actif ? '<a class="btn' + (x.principal ? '' : ' secondaire') + '" data-wa="' + i + '" href="' + esc(Messages.adresse(x.tel, x.texte)) + '" target="_blank" rel="noopener noreferrer">' + esc(x.bouton) + '</a>' : '')
+      + (x.groupe && x.texte ? '<button type="button" class="btn secondaire" data-copier="' + i + '">Copier le message</button>' : '')
       + (x.principal && x.texte && x.connu ? '<button type="button" class="btn secondaire" data-deja="' + i + '">Déjà envoyé</button>' : '')
       + (x.envoi ? '<button type="button" class="btn secondaire" data-annuler="' + esc(x.envoi) + '">' + esc(x.annuler || 'Pas envoyé') + '</button>' : '') + '</div>'
       + (x.texte ? '<details><summary>Voir le message</summary><pre>' + esc(x.texte) + '</pre></details>' : '') + '</div>';
@@ -1438,7 +1451,7 @@
       var tousWE = Messages.ouvertes(d), apres = new Date(Date.parse(d.aujourdhui) + 2 * 864e5).toISOString().slice(0, 10);
       if (etat.msWE !== '*' && !tousWE.some(function (p) { return p.id === etat.msWE; })) etat.msWE = (tousWE.filter(function (p) { return p.debut >= apres; })[0] || { id: '*' }).id;
       var ps = tousWE.filter(function (p) { return etat.msWE === '*' || p.id === etat.msWE; });
-      d = { signature: d.signature, jas: d.jas, envois: d.envois, periodes: ps };
+      d = { signature: d.signature, groupe: d.groupe, lienCommun: d.lienCommun, jas: d.jas, envois: d.envois, periodes: ps };
       var regions = [], compte = { envoyer: 0, relancer: 0, repondu: 0 }, rang = { relancer: 1, envoyer: 0, repondu: 2 };
       var tous = d.jas.map(function (ja) { return { ja: ja, x: Messages.dispo(d, ja), region: Equite.region(ja.ville) }; });
       tous.forEach(function (t) { if (t.region && regions.indexOf(t.region) < 0) regions.push(t.region); });
@@ -1456,13 +1469,21 @@
           etat: e === 'repondu' ? 'Répondu' : e === 'relancer' ? 'Demandé ' + leQuand(t.x.le) : 'À demander',
           detail: '<ul class="msDetail">' + ps.map(function (p) { var v = p.reponses[Messages.cle(t.ja.nom)] || ''; return '<li>' + esc(Messages.periode(p)) + ' : <b class="' + (v ? 'msR-' + v : 'msGenre') + '">' + R[v] + '</b></li>'; }).join('') + '</ul>' };
       });
+      if (ps.length && d.lienCommun) {
+        var gr = Messages.groupe(d);
+        cartes.unshift({ groupe: true, nom: d.groupe, titre: 'Message pour le groupe', tel: '', connu: true, principal: true, envoi: gr.envoi, lignes: gr.lignes, texte: gr.texte,
+          bouton: gr.relance ? 'Relancer le groupe' : 'Envoyer au groupe', classe: gr.relance ? 'pret' : 'manque', etat: gr.relance ? 'Envoyé ' + leQuand(gr.le) : 'À envoyer',
+          detail: '<p class="discret">Un seul message pour tous : WhatsApp s\'ouvre, choisissez votre groupe, puis appuyez sur Envoyer. Chaque juge-arbitre entre son numéro de téléphone et répond.</p>'
+            + (gr.sansNumero.length ? '<p class="msAlerte">Numéro absent, illisible ou partagé, à contacter à part : ' + esc(gr.sansNumero.join(', ')) + '.</p>' : '') });
+      }
     }
     var bloque = nbModifs();
     app.innerHTML = ongletsAdmin('messages')
       + '<div class="puces">' + [['designations', 'Désignations et changements'], ['dispos', 'Disponibilités']].map(function (v) { return '<button type="button" class="puce' + (vue === v[0] ? ' actif' : '') + '" data-msvue="' + v[0] + '">' + v[1] + '</button>'; }).join('')
       + '</div>' + haut + '<p id="message"></p>'
       + (bloque ? '<p class="erreur">Des changements ne sont pas enregistrés dans Convocations ou Désignations. Enregistrez-les d\'abord : les messages doivent annoncer les bonnes heures.</p>'
-        : cartes.length ? '<div class="carte">' + cartes.map(carteMessage).join('') + '</div>' : '');
+        : cartes.length ? (cartes[0].groupe ? '<div class="carte">' + carteMessage(cartes[0], 0) + '</div><h3 class="cvTitre">Un par un</h3>' : '')
+          + '<div class="carte">' + cartes.map(function (x, i) { return x.groupe ? '' : carteMessage(x, i); }).join('') + '</div>' : '');
     brancherOnglets('messages');
     function redessiner() { var y = window.pageYOffset; ecranMessages(); window.scrollTo(0, y); }
     function noter(demande, nom) {
@@ -1484,6 +1505,13 @@
       a.onclick = function () { var x = cartes[Number(a.getAttribute('data-wa'))]; noter({ ja: x.nom, lignes: x.lignes }, x.nom); };
     });
     tous_('[data-deja]', function (b) { b.onclick = function () { var x = cartes[Number(b.getAttribute('data-deja'))]; noter({ ja: x.nom, lignes: x.lignes }, x.nom); }; });
+    tous_('[data-copier]', function (b) {
+      b.onclick = function () {
+        var t = cartes[Number(b.getAttribute('data-copier'))].texte, ok = function () { b.textContent = 'Copié ✓'; };
+        var rate = function () { message('erreur', 'Copie impossible : ouvrez « Voir le message » et copiez le texte.'); };
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, rate); else rate();
+      };
+    });
     tous_('[data-annuler]', function (b) { b.onclick = function () { noter({ annuler: b.getAttribute('data-annuler') }); }; });
   }
 
