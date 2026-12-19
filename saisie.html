@@ -334,6 +334,7 @@
     .match:first-of-type { border-top: 0; }
     .match h3 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; }
     .match h3 .etat { font-weight: 500; font-size: 12px; color: var(--vert); }
+    .match h3 .etat.attente { color: var(--ambre); font-weight: 700; }
     .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
     .choix button { font: inherit; padding: 10px 6px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; cursor: pointer; }
     .choix button.actif { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 700; }
@@ -933,8 +934,6 @@
     if (p) { p.className = 'msg ' + cls; p.textContent = txt; if (!code) p.scrollIntoView({ block: 'nearest' }); }
   }
   function echec(e, code) { if (typeof sessionFinie === 'function' && etat.admin && sessionFinie(e)) return; message('erreur', e && e.message || String(e), code); boutons(false); }
-  // Redessine la page sans bouger l'endroit où l'on se trouve.
-  function rendreSurPlace() { var y = window.pageYOffset; rendre(); window.scrollTo(0, y); }
   function boutons(occupe) { Array.prototype.forEach.call(document.querySelectorAll('button.btn'), function (b) { b.disabled = occupe; }); }
 
   // ---- Accès -------------------------------------------------------------
@@ -1633,66 +1632,142 @@
     });
     sel.forEach(function (s, i) {
       var pris = nomsPris(choix, i), nom = choix[i].nom;
-      s.innerHTML = options((choix[i].cote === 'A' ? etat.vue.joueursA : etat.vue.joueursB).filter(function (j) {
+      var h = options((choix[i].cote === 'A' ? etat.vue.joueursA : etat.vue.joueursB).filter(function (j) {
         return j.nom === nom || !Object.prototype.hasOwnProperty.call(pris, j.nom);
       }), nom);
+      if (s._liste !== h) { s.innerHTML = h; s._liste = h; } // liste inchangée : ne pas la refermer si elle est ouverte
     });
   }
 
-  function rendre() {
-    var v = etat.vue, r = v.rencontre, R = v.resultat;
-    document.getElementById('sousTitre').textContent = r.nomTableau + (r.poule ? ' · Poule ' + r.poule : '') + (r.journee ? ' · Journée ' + r.journee : '');
-    var sA = r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA), sB = r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
-    document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + sA + '</span><span>' + sB + ' ' + esc(r.equipeB) + '</span></div>';
-    var cloturee = r.statut === 'terminee';
-    var h = '';
+  function cloturee() { return etat.vue.rencontre.statut === 'terminee'; }
+  function matchsVisibles(v) { return v.matchs.filter(function (m) { return m.code !== 'DD' || v.resultat.doubleDecisif; }); }
+
+  function htmlAvis() {
+    var v = etat.vue, r = v.rencontre, R = v.resultat, h = '';
     if (r.forfait) h += '<p class="erreur">Forfait de ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '.</p>';
-    if (R.acquisPar && !cloturee) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
+    if (R.acquisPar && !cloturee()) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
     if (R.doubleDecisif && !R.vainqueur) h += '<p class="erreur">Égalité : saisissez le double décisif (super tie-break à 10).</p>';
-    if (cloturee && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez la fédération.</p>';
-    h += '<div class="carte">' + v.matchs.filter(function (m) { return m.code !== 'DD' || R.doubleDecisif; }).map(function (m) {
-      var fait = m.vainqueur || m.particularite;
-      return '<div class="match" data-m="' + m.code + '"><h3><span>' + (m.code === 'DD' ? 'Double décisif' : (m.type === 'simple' ? 'Simple ' : 'Double ') + m.code.slice(1)) + ' <span class="discret">(' + pts(m.points) + ' pt)</span></span><span class="etat">' + (fait ? 'Enregistré ✓' : '') + '</span></h3>'
-        + '<label class="mini">' + esc(r.equipeA) + '</label><div class="ligne">' + selecteurs('A', m) + '</div>'
-        + '<label class="mini">' + esc(r.equipeB) + '</label><div class="ligne">' + selecteurs('B', m) + '</div>'
-        + '<label class="mini">Vainqueur</label><div class="choix"><button type="button" data-v="A" class="' + (m.vainqueur === 'A' ? 'actif' : '') + '">' + esc(r.equipeA) + '</button><button type="button" data-v="B" class="' + (m.vainqueur === 'B' ? 'actif' : '') + '">' + esc(r.equipeB) + '</button></div>'
-        + '<label class="mini" for="score-' + m.code + '">Score, du côté du vainqueur</label><div class="ligne"><input type="text" id="score-' + m.code + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-score placeholder="6-3 6-1" value="' + esc(m.score) + '">'
-        + '<select data-part style="flex:0 0 7.5em">' + ['', 'W.O.', 'Abandon', 'Non joué'].map(function (p) { return '<option' + (p === m.particularite ? ' selected' : '') + ' value="' + p + '">' + (p || 'Normal') + '</option>'; }).join('') + '</select></div>'
-        + '<button class="btn" data-save' + (cloturee && !v.estAdmin ? ' disabled' : '') + '>Enregistrer ' + m.code + '</button><p class="msg"></p></div>';
-    }).join('') + '</div><p id="message"></p>';
-    h += '<div class="carte"><b>Rencontre</b><div class="actions">'
-      + (!cloturee ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
-      + (!r.forfait && (!cloturee || v.estAdmin) ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
-      + (v.estAdmin && cloturee ? '<button class="btn secondaire" data-act="rouvrir">Rouvrir</button>' : '')
+    if (cloturee() && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez la fédération.</p>';
+    return h;
+  }
+
+  function htmlMatch(m) {
+    var r = etat.vue.rencontre;
+    return '<div class="match" data-m="' + m.code + '"' + (m.vainqueur || m.particularite ? ' data-fait' : '') + '><h3><span>' + (m.code === 'DD' ? 'Double décisif' : (m.type === 'simple' ? 'Simple ' : 'Double ') + m.code.slice(1)) + ' <span class="discret">(' + pts(m.points) + ' pt)</span></span><span class="etat"></span></h3>'
+      + '<label class="mini">' + esc(r.equipeA) + '</label><div class="ligne">' + selecteurs('A', m) + '</div>'
+      + '<label class="mini">' + esc(r.equipeB) + '</label><div class="ligne">' + selecteurs('B', m) + '</div>'
+      + '<label class="mini">Vainqueur</label><div class="choix"><button type="button" data-v="A" class="' + (m.vainqueur === 'A' ? 'actif' : '') + '">' + esc(r.equipeA) + '</button><button type="button" data-v="B" class="' + (m.vainqueur === 'B' ? 'actif' : '') + '">' + esc(r.equipeB) + '</button></div>'
+      + '<label class="mini" for="score-' + m.code + '">Score, du côté du vainqueur</label><div class="ligne"><input type="text" id="score-' + m.code + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-score placeholder="6-3 6-1" value="' + esc(m.score) + '">'
+      + '<select data-part style="flex:0 0 7.5em">' + ['', 'W.O.', 'Abandon', 'Non joué'].map(function (p) { return '<option' + (p === m.particularite ? ' selected' : '') + ' value="' + p + '">' + (p || 'Normal') + '</option>'; }).join('') + '</select></div>'
+      + '<button class="btn" data-save>Enregistrer ' + m.code + '</button><p class="msg"></p></div>';
+  }
+
+  function htmlBas() {
+    var v = etat.vue, r = v.rencontre, fini = cloturee();
+    return '<div class="carte"><b>Rencontre</b><div class="actions">'
+      + (!fini ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
+      + (!r.forfait && (!fini || v.estAdmin) ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
+      + (v.estAdmin && fini ? '<button class="btn secondaire" data-act="rouvrir">Rouvrir</button>' : '')
       + (v.estAdmin && r.forfait ? '<button class="btn secondaire" data-act="annulerForfait">Annuler le forfait</button>' : '')
       + (v.estAdmin ? '<button class="btn secondaire" id="retour">Liste des rencontres</button>' : '')
       + '</div><p class="discret">' + [r.lieu, r.ja ? 'JA ' + r.ja : ''].filter(String).map(esc).join(' · ') + '</p></div>';
-    app.innerHTML = h;
+  }
 
-    Array.prototype.forEach.call(app.querySelectorAll('.match'), function (bloc) {
-      Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (b) {
-        b.onclick = function () {
-          var deja = b.classList.contains('actif');
-          Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (x) { x.classList.remove('actif'); });
-          if (!deja) b.classList.add('actif');
-        };
-      });
-      bloc.querySelector('[data-save]').onclick = function () { enregistrer(bloc); };
+  // ---- Matchs remplis mais pas encore enregistrés ----
+  // bloc._enregistre : contenu du match tel qu'il est enregistré ; tout écart avec l'écran est un brouillon.
+  function lireBloc(bloc) {
+    var val = function (sel) { var e = bloc.querySelector(sel); return e ? e.value : ''; };
+    var joueurs = function (cote) { return [val('[data-j="' + cote + '0"]'), val('[data-j="' + cote + '1"]')].filter(String).join(' / '); };
+    var actif = bloc.querySelector('.choix button.actif');
+    return { code: bloc.getAttribute('data-m'), joueursA: joueurs('A'), joueursB: joueurs('B'), vainqueur: actif ? actif.getAttribute('data-v') : '', score: val('[data-score]').trim(), particularite: val('[data-part]') };
+  }
+  function contenu(bloc) { return JSON.stringify(lireBloc(bloc)); }
+  function estBrouillon(bloc) { return contenu(bloc) !== bloc._enregistre; }
+  function blocs() { return Array.prototype.slice.call(app.querySelectorAll('.match')); }
+  function brouillons() { return blocs().filter(estBrouillon).map(function (b) { return b.getAttribute('data-m'); }); }
+  function texteBrouillons() {
+    var l = brouillons();
+    return l.length ? 'Attention : ' + l.join(', ') + (l.length > 1 ? ' ne sont pas enregistrés.' : ' n\'est pas enregistré.') + '\n\n' : '';
+  }
+  function marquer(bloc) {
+    var e = bloc.querySelector('.etat'), b = estBrouillon(bloc);
+    e.textContent = b ? 'Pas enregistré' : bloc.hasAttribute('data-fait') ? 'Enregistré ✓' : '';
+    e.classList.toggle('attente', b);
+  }
+  window.addEventListener('beforeunload', function (e) { if (brouillons().length) { e.preventDefault(); e.returnValue = ''; } });
+
+  function brancherMatch(bloc) {
+    bloc._enregistre = contenu(bloc);
+    Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (b) {
+      b.onclick = function () {
+        var deja = b.classList.contains('actif');
+        Array.prototype.forEach.call(bloc.querySelectorAll('.choix button'), function (x) { x.classList.remove('actif'); });
+        if (!deja) b.classList.add('actif');
+        marquer(bloc);
+      };
     });
-    Array.prototype.forEach.call(app.querySelectorAll('select[data-j]'), function (s) { s.onchange = majJoueurs; });
-    majJoueurs();
+    Array.prototype.forEach.call(bloc.querySelectorAll('select[data-j]'), function (s) { s.onchange = function () { majJoueurs(); marquer(bloc); }; });
+    bloc.querySelector('[data-score]').oninput = bloc.querySelector('[data-part]').onchange = function () { marquer(bloc); };
+    bloc.querySelector('[data-save]').onclick = function () { enregistrer(bloc); };
+  }
+
+  // Tout ce qui entoure les matchs : score, avis, boutons de la rencontre.
+  function rendreAutour() {
+    var v = etat.vue, r = v.rencontre, R = v.resultat;
+    var sA = r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA), sB = r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
+    document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + sA + '</span><span>' + sB + ' ' + esc(r.equipeB) + '</span></div>';
+    document.getElementById('avis').innerHTML = htmlAvis();
+    document.getElementById('bas').innerHTML = htmlBas();
+    blocs().forEach(function (b) { b.querySelector('[data-save]').disabled = cloturee() && !v.estAdmin; marquer(b); });
     Array.prototype.forEach.call(app.querySelectorAll('[data-act]'), function (b) {
       b.onclick = function () {
         var act = b.getAttribute('data-act');
         var txt = { terminee: 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.', forfaitA: 'Déclarer le forfait de ' + r.equipeA + ' ?', forfaitB: 'Déclarer le forfait de ' + r.equipeB + ' ?', rouvrir: 'Rouvrir la rencontre ?', annulerForfait: 'Annuler le forfait ?' }[act];
-        if (!confirm(txt)) return;
+        if (!confirm((/^(terminee|forfait)/.test(act) ? texteBrouillons() : '') + txt)) return;
         boutons(true);
         message('', 'Enregistrement…');
-        google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendreSurPlace(); message('ok', 'Enregistré.'); })
+        google.script.run.withSuccessHandler(function (s) { mettreAJour(JSON.parse(s)); message('ok', 'Enregistré.'); })
           .withFailureHandler(function (e) { echec(e); }).changerStatut(etat.id, etat.code, act);
       };
     });
-    var ret = document.getElementById('retour'); if (ret) ret.onclick = function () { listeAdmin(etat.vue.rencontre.we); };
+    var ret = document.getElementById('retour');
+    if (ret) ret.onclick = function () { var t = texteBrouillons(); if (!t || confirm(t + 'Quitter cette rencontre quand même ?')) listeAdmin(etat.vue.rencontre.we); };
+  }
+
+  function rendre() {
+    var v = etat.vue, r = v.rencontre;
+    document.getElementById('sousTitre').textContent = r.nomTableau + (r.poule ? ' · Poule ' + r.poule : '') + (r.journee ? ' · Journée ' + r.journee : '');
+    app.innerHTML = '<div id="avis"></div><div class="carte" id="matchs">' + matchsVisibles(v).map(htmlMatch).join('') + '</div><p id="message"></p><div id="bas"></div>';
+    blocs().forEach(brancherMatch);
+    majJoueurs();
+    rendreAutour();
+  }
+
+  /**
+   * Après un enregistrement : seuls les matchs changés sur le serveur sont redessinés. Un match rempli mais pas encore
+   * enregistré n'est jamais touché. code, envoye : match qui vient d'être enregistré et contenu envoyé.
+   */
+  function mettreAJour(vue, code, envoye) {
+    var avant = {}, ancre = code && app.querySelector('.match[data-m="' + code + '"]'), y = ancre ? ancre.getBoundingClientRect().top : null;
+    etat.vue.matchs.forEach(function (m) { avant[m.code] = JSON.stringify(m); });
+    etat.vue = vue;
+    var zone = document.getElementById('matchs'), visibles = matchsVisibles(vue);
+    blocs().forEach(function (b) { if (!visibles.some(function (m) { return m.code === b.getAttribute('data-m'); })) b.remove(); });
+    visibles.forEach(function (m) {
+      var bloc = zone.querySelector('.match[data-m="' + m.code + '"]');
+      if (bloc && m.code === code && contenu(bloc) !== envoye) { // retouché pendant l'envoi : on garde la retouche
+        bloc._enregistre = envoye; bloc.setAttribute('data-fait', ''); return;
+      }
+      if (bloc && m.code !== code && (estBrouillon(bloc) || avant[m.code] === JSON.stringify(m))) return;
+      var t = document.createElement('div'); t.innerHTML = htmlMatch(m);
+      var neuf = t.firstChild;
+      if (bloc) zone.replaceChild(neuf, bloc); else zone.appendChild(neuf);
+      brancherMatch(neuf);
+    });
+    majJoueurs();
+    rendreAutour();
+    ancre = code && app.querySelector('.match[data-m="' + code + '"]');
+    if (ancre) window.scrollBy(0, ancre.getBoundingClientRect().top - y);
   }
 
   // Une seule écriture : « 6-3 6-1 ». Clavier normal (le clavier à chiffres de l'iPhone n'a ni tiret ni espace).
@@ -1705,10 +1780,7 @@
 
   function enregistrer(bloc) {
     var code = bloc.getAttribute('data-m');
-    var val = function (sel) { var e = bloc.querySelector(sel); return e ? e.value : ''; };
-    var joueurs = function (cote) { return [val('[data-j="' + cote + '0"]'), val('[data-j="' + cote + '1"]')].filter(String).join(' / '); };
-    var actif = bloc.querySelector('.choix button.actif');
-    var saisie = { code: code, joueursA: joueurs('A'), joueursB: joueurs('B'), vainqueur: actif ? actif.getAttribute('data-v') : '', score: val('[data-score]').trim(), particularite: val('[data-part]') };
+    var saisie = lireBloc(bloc), envoye = contenu(bloc);
     if (!saisie.vainqueur && saisie.particularite !== 'Non joué') { message('erreur', code + ' : choisissez le vainqueur.', code); return; }
     if (saisie.particularite !== 'Non joué') {
       var lu = lireSaisieScore(saisie.score);
@@ -1716,8 +1788,9 @@
       saisie.score = lu.score;
     }
     boutons(true);
+    blocs().forEach(function (b) { var p = b.querySelector('.msg.ok'); if (p) { p.className = 'msg'; p.textContent = ''; } });
     message('', 'Enregistrement de ' + code + '…', code);
-    google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendreSurPlace(); message('ok', code + ' enregistré.', code); })
+    google.script.run.withSuccessHandler(function (s) { mettreAJour(JSON.parse(s), code, envoye); message('ok', code + ' enregistré.', code); })
       .withFailureHandler(function (e) { echec(e, code); }).enregistrerMatch(etat.id, etat.code, saisie);
   }
 </script>
