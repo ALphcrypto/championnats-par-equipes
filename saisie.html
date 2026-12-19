@@ -1618,6 +1618,27 @@
     return h;
   }
 
+  // Un joueur joue un seul simple et un seul double : un nom choisi disparaît des autres listes de son équipe
+  // (simples entre eux, doubles entre eux ; le double décisif « DD » est à part) et revient dès qu'il est retiré.
+  function nomsPris(choix, i) {
+    var genre = function (c) { return c === 'DD' ? c : c.charAt(0); }, moi = choix[i], pris = {};
+    choix.forEach(function (x, k) { if (k !== i && x.nom && x.cote === moi.cote && genre(x.code) === genre(moi.code)) pris[x.nom] = true; });
+    return pris;
+  }
+
+  function majJoueurs() {
+    var sel = Array.prototype.slice.call(app.querySelectorAll('select[data-j]'));
+    var choix = sel.map(function (s) {
+      return { code: s.closest('.match').getAttribute('data-m'), cote: s.getAttribute('data-j').charAt(0), nom: s.value };
+    });
+    sel.forEach(function (s, i) {
+      var pris = nomsPris(choix, i), nom = choix[i].nom;
+      s.innerHTML = options((choix[i].cote === 'A' ? etat.vue.joueursA : etat.vue.joueursB).filter(function (j) {
+        return j.nom === nom || !Object.prototype.hasOwnProperty.call(pris, j.nom);
+      }), nom);
+    });
+  }
+
   function rendre() {
     var v = etat.vue, r = v.rencontre, R = v.resultat;
     document.getElementById('sousTitre').textContent = r.nomTableau + (r.poule ? ' · Poule ' + r.poule : '') + (r.journee ? ' · Journée ' + r.journee : '');
@@ -1658,6 +1679,8 @@
       });
       bloc.querySelector('[data-save]').onclick = function () { enregistrer(bloc); };
     });
+    Array.prototype.forEach.call(app.querySelectorAll('select[data-j]'), function (s) { s.onchange = majJoueurs; });
+    majJoueurs();
     Array.prototype.forEach.call(app.querySelectorAll('[data-act]'), function (b) {
       b.onclick = function () {
         var act = b.getAttribute('data-act');
