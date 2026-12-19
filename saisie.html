@@ -1607,7 +1607,7 @@
         + '<label class="mini">' + esc(r.equipeA) + '</label><div class="ligne">' + selecteurs('A', m) + '</div>'
         + '<label class="mini">' + esc(r.equipeB) + '</label><div class="ligne">' + selecteurs('B', m) + '</div>'
         + '<label class="mini">Vainqueur</label><div class="choix"><button type="button" data-v="A" class="' + (m.vainqueur === 'A' ? 'actif' : '') + '">' + esc(r.equipeA) + '</button><button type="button" data-v="B" class="' + (m.vainqueur === 'B' ? 'actif' : '') + '">' + esc(r.equipeB) + '</button></div>'
-        + '<div class="ligne"><input type="text" inputmode="numeric" data-score placeholder="Score du vainqueur : 6-4 3-6 10-8" value="' + esc(m.score) + '">'
+        + '<label class="mini" for="score-' + m.code + '">Score, du côté du vainqueur</label><div class="ligne"><input type="text" id="score-' + m.code + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-score placeholder="6-3 6-1" value="' + esc(m.score) + '">'
         + '<select data-part style="flex:0 0 7.5em">' + ['', 'W.O.', 'Abandon', 'Non joué'].map(function (p) { return '<option' + (p === m.particularite ? ' selected' : '') + ' value="' + p + '">' + (p || 'Normal') + '</option>'; }).join('') + '</select></div>'
         + '<button class="btn" data-save' + (cloturee && !v.estAdmin ? ' disabled' : '') + '>Enregistrer ' + m.code + '</button><p class="msg"></p></div>';
     }).join('') + '</div><p id="message"></p>';
@@ -1644,6 +1644,14 @@
     var ret = document.getElementById('retour'); if (ret) ret.onclick = function () { listeAdmin(etat.vue.rencontre.we); };
   }
 
+  // Une seule écriture : « 6-3 6-1 ». Clavier normal (le clavier à chiffres de l'iPhone n'a ni tiret ni espace).
+  // Les tirets longs du téléphone et les espaces en trop sont corrigés ; tout le reste (6/3, 6:3, 63) est refusé.
+  function lireSaisieScore(t) {
+    var s = String(t || '').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ').trim();
+    var ok = !s || (s.split(' ').length <= 3 && s.split(' ').every(function (x) { return /^\d{1,2}-\d{1,2}(\(\d{1,2}\))?$/.test(x); }));
+    return { score: s, erreur: ok ? '' : 'Écrivez le score avec un tiret et un espace entre les sets : 6-3 6-1 (avec un 3e set : 6-3 3-6 10-8).' };
+  }
+
   function enregistrer(bloc) {
     var code = bloc.getAttribute('data-m');
     var val = function (sel) { var e = bloc.querySelector(sel); return e ? e.value : ''; };
@@ -1651,6 +1659,11 @@
     var actif = bloc.querySelector('.choix button.actif');
     var saisie = { code: code, joueursA: joueurs('A'), joueursB: joueurs('B'), vainqueur: actif ? actif.getAttribute('data-v') : '', score: val('[data-score]').trim(), particularite: val('[data-part]') };
     if (!saisie.vainqueur && saisie.particularite !== 'Non joué') { message('erreur', code + ' : choisissez le vainqueur.', code); return; }
+    if (saisie.particularite !== 'Non joué') {
+      var lu = lireSaisieScore(saisie.score);
+      if (lu.erreur) { message('erreur', code + ' : ' + lu.erreur, code); bloc.querySelector('[data-score]').focus(); return; }
+      saisie.score = lu.score;
+    }
     boutons(true);
     message('', 'Enregistrement de ' + code + '…', code);
     google.script.run.withSuccessHandler(function (s) { etat.vue = JSON.parse(s); rendreSurPlace(); message('ok', code + ' enregistré.', code); })
