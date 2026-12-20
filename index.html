@@ -234,6 +234,8 @@
   .cv-report { color: var(--rouge); }
   .cv-quand small { display: block; font-size: 12px; color: var(--gris); }
   .cv-reportee .cv-renc { color: var(--gris); }
+  .cv-autre { display: block; font-size: 12px; font-weight: 700; color: var(--ambre); }
+  .cvAutre { font-size: 12px; font-weight: 700; color: var(--ambre); }
   .cv-ja.cv-sans::before { content: none; }
   @media screen and (max-width: 640px) {
     .cv tr:first-child { display: none; }
@@ -414,15 +416,45 @@
     /** « Arrêtée (conditions météorologiques) » : rencontre commencée, à rejouer en entier ou doubles seulement. */
     function libelleArret(r) { return 'Arrêtée' + (r.motif ? ' (' + r.motif + ')' : ''); }
 
-    /** Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet. */
+    /**
+     * Samedi du week-end où se joue une rencontre de poule reportée à un week-end plus tard que celui de sa journée, ou ''.
+     * Du vendredi au dimanche seulement : une date en semaine reste dans sa journée.
+     */
+    function weekendJoue(r) {
+      if (r.phase === 'finale' || !r.we || !r.date || r.statut === 'reportee' || (r.statut === 'arretee' && !r.reprise)) return '';
+      var d = dt(r.date), ecart = { 5: 1, 6: 0, 0: -1 }[d.getUTCDay()];
+      if (ecart === undefined) return '';
+      var samedi = new Date(d.getTime() + ecart * 864e5).toISOString().slice(0, 10);
+      return samedi > r.we ? samedi : '';
+    }
+    /** « Rencontre de la 2e journée » : mention d'une rencontre affichée dans un autre week-end que le sien. */
+    function mentionJournee(r) { return 'Rencontre de la ' + titreJournee(r); }
+
+    /**
+     * Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet.
+     * Une rencontre reportée à un autre week-end apparaît deux fois : dans sa journée, et avec les rencontres de ce week-end.
+     */
     function journees(rs) {
-      var ordre = [], parCle = {};
+      var ordre = [], parCle = {}, autres = {};
+      function groupe(cle, we, titre) {
+        if (!parCle[cle]) { parCle[cle] = { cle: cle, we: we, titre: titre, rencontres: [], tableaux: [] }; ordre.push(parCle[cle]); }
+        return parCle[cle];
+      }
+      function cleDe(r) { return r.phase === 'finale' ? 'Z' : (r.we || '') + '|' + r.journee; }
+      rs.forEach(function (r) { var j = groupe(cleDe(r), r.phase === 'finale' ? '' : r.we, titreJournee(r)); j.n = (j.n || 0) + 1; (j.ids = j.ids || {})[r.tableau] = true; });
       rs.forEach(function (r) {
-        var cle = r.phase === 'finale' ? 'Z' : (r.we || '') + '|' + r.journee;
-        if (!parCle[cle]) { parCle[cle] = { cle: cle, titre: titreJournee(r), rencontres: [], tableaux: [] }; ordre.push(parCle[cle]); }
-        var j = parCle[cle], t = j.tableaux.filter(function (x) { return x.id === r.tableau; })[0];
-        if (!t) { t = { id: r.tableau, nom: r.nomTableau, rencontres: [] }; j.tableaux.push(t); }
-        j.rencontres.push(r); t.rencontres.push(r);
+        var we = weekendJoue(r); if (!we) return;
+        // Avec son tableau si ce week-end a plusieurs journées, sinon avec la journée la plus fournie.
+        var l = ordre.filter(function (j) { return j.we === we && j.n; }).sort(function (a, b) { return (b.ids[r.tableau] ? 1 : 0) - (a.ids[r.tableau] ? 1 : 0) || b.n - a.n; });
+        autres[r.id] = l[0] || groupe(we + '|', we, 'Week-end ' + periode([{ date: we }, { date: new Date(dt(we).getTime() + 864e5).toISOString().slice(0, 10) }]));
+      });
+      rs.forEach(function (r) {
+        [parCle[cleDe(r)], autres[r.id]].forEach(function (j) {
+          if (!j) return;
+          var t = j.tableaux.filter(function (x) { return x.id === r.tableau; })[0];
+          if (!t) { t = { id: r.tableau, nom: r.nomTableau, rencontres: [] }; j.tableaux.push(t); }
+          j.rencontres.push(r); t.rencontres.push(r);
+        });
       });
       ordre.sort(function (a, b) { return a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0; });
       return ordre;
@@ -433,11 +465,14 @@
     function html(rs) {
       if (!rs.length) return '<p class="vide">Aucune convocation pour le moment.</p>';
       return journees(rs).map(function (j) {
-        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(periode(j.rencontres)) + '</span></h3>'
+        // Une rencontre partie à un autre week-end n'allonge pas les dates de sa journée.
+        var propres = j.rencontres.filter(function (r) { return r.we !== j.we || !weekendJoue(r); });
+        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.n ? periode(propres.length ? propres : j.rencontres) : '') + '</span></h3>'
           + j.tableaux.map(function (t) {
             return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
               + t.rencontres.slice().sort(parDate).map(function (r) {
                 var detail = r.poule ? 'Poule ' + r.poule : r.tour;
+                var mention = j.we && r.we !== j.we ? '<small class="cv-autre">' + esc(mentionJournee(r)) + '</small>' : '';
                 if (r.statut === 'reportee') {
                   // Reportée : le motif à la place de la date ; la date prévue reste indiquée, sans juge-arbitre.
                   return '<tr class="cv-reportee"><td class="cv-quand"><b class="cv-report">' + esc(libelleReport(r)) + '</b>'
@@ -453,7 +488,7 @@
                     + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
                 }
                 return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + (arret ? '<small>' + arret + '</small><small>' + esc(suite) + '</small>' : '') + '</td>'
-                  + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
+                  + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + mention + '</td>'
                   + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
               }).join('') + '</table></div>';
           }).join('') + '</section>';
@@ -554,7 +589,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
