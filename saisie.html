@@ -215,6 +215,8 @@
   .vues button.actif { background: #fff; color: var(--vert-fonce); box-shadow: var(--ombre); }
 
   /* Convocations : filtres Grade, Ville, Club */
+  .cvj.puces { flex-wrap: wrap; overflow: visible; gap: 8px; margin-bottom: 10px; }
+  .cvj.puces button { padding: 9px 15px; font-weight: 650; }
   .cvf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cvf label { font-size: 12px; color: var(--gris); min-width: 0; }
   .cvf label:first-child { grid-column: 1 / -1; }
@@ -489,6 +491,9 @@
       var samedi = new Date(d.getTime() + ecart * 864e5).toISOString().slice(0, 10);
       return samedi > r.we ? samedi : '';
     }
+    // Nom de la journée de chaque week-end { samedi: '3e journée' } : utile tant qu'aucune de ses rencontres n'est programmée.
+    var nomsWeekends = {};
+    function nommerWeekends(noms) { nomsWeekends = noms; }
     /** « Rencontre de la 2e journée » : mention d'une rencontre affichée dans un autre week-end que le sien. */
     function mentionJournee(r) { return 'Rencontre de la ' + titreJournee(r); }
 
@@ -508,7 +513,7 @@
         var we = weekendJoue(r); if (!we) return;
         // Avec son tableau si ce week-end a plusieurs journées, sinon avec la journée la plus fournie.
         var l = ordre.filter(function (j) { return j.we === we && j.n; }).sort(function (a, b) { return (b.ids[r.tableau] ? 1 : 0) - (a.ids[r.tableau] ? 1 : 0) || b.n - a.n; });
-        autres[r.id] = l[0] || groupe(we + '|', we, 'Week-end ' + periode([{ date: we }, { date: new Date(dt(we).getTime() + 864e5).toISOString().slice(0, 10) }]));
+        autres[r.id] = l[0] || groupe(we + '|', we, nomsWeekends[we] || 'Week-end ' + periode([{ date: we }, { date: new Date(dt(we).getTime() + 864e5).toISOString().slice(0, 10) }]));
       });
       rs.forEach(function (r) {
         [parCle[cleDe(r)], autres[r.id]].forEach(function (j) {
@@ -523,13 +528,20 @@
     }
     function parDate(a, b) { var x = a.date + a.heure, y = b.date + b.heure; return x < y ? -1 : x > y ? 1 : 0; }
 
-    /** Programme complet : rs = rencontres dont la convocation est complète. */
-    function html(rs) {
-      if (!rs.length) return '<p class="vide">Aucune convocation pour le moment.</p>';
-      return journees(rs).map(function (j) {
+    /** Journées js (voir journees) réduites aux rencontres vus et, si titre est donné, à cette journée. */
+    function restreindre(js, vus, titre) {
+      function garder(l) { return l.filter(function (r) { return vus.indexOf(r) >= 0; }); }
+      return js.filter(function (j) { return !titre || j.titre === titre; }).map(function (j) {
+        return { we: j.we, titre: j.titre, rencontres: garder(j.rencontres), tableaux: j.tableaux.map(function (t) { return { id: t.id, nom: t.nom, rencontres: garder(t.rencontres) }; }).filter(function (t) { return t.rencontres.length; }) };
+      }).filter(function (j) { return j.rencontres.length; });
+    }
+
+    /** Programme : js = journées à afficher. */
+    function html(js) {
+      return js.map(function (j) {
         // Une rencontre partie à un autre week-end n'allonge pas les dates de sa journée.
         var propres = j.rencontres.filter(function (r) { return r.we !== j.we || !weekendJoue(r); });
-        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.n ? periode(propres.length ? propres : j.rencontres) : '') + '</span></h3>'
+        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.titre.indexOf('Week-end') === 0 ? '' : periode(propres.length ? propres : j.rencontres)) + '</span></h3>'
           + j.tableaux.map(function (t) {
             return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
               + t.rencontres.slice().sort(parDate).map(function (r) {
@@ -558,9 +570,9 @@
     }
 
     // ---- Filtres Grade, Ville, Club ----------------------------------------
-    // f = { grade, ville, club, ext }. Ville et club = le lieu où la rencontre se joue.
+    // f = { grade, ville, club, ext, j }. Ville et club = le lieu où la rencontre se joue. j : titre de la journée choisie (page publique et aperçu).
     // ext : avec un club choisi, ajoute ses rencontres à l'extérieur.
-    function nouveauFiltre() { return { grade: '', ville: '', club: '', ext: false }; }
+    function nouveauFiltre() { return { grade: '', ville: '', club: '', ext: false, j: '' }; }
     function lieuDe(r) { return r.lieu; }
     function clubDe(equipe) { return String(equipe).replace(/\s*\([A-Z]\)$/, ''); }
     function gradeDe(r) { return r.nomTableau.replace(/\s*(Dames|Messieurs)\s*$/i, ''); }
@@ -580,12 +592,12 @@
     /** « Grade 3 Dames · Rabat » ou « Grade 3 Dames · USCM », pour le titre du PDF. */
     function libelleFiltre(rs, f) {
       var t = rs.filter(function (r) { return 't:' + r.tableau === f.grade; })[0];
-      return [f.grade ? (t ? t.nomTableau : f.grade.slice(2)) : '', f.club || f.ville].filter(String).join(' · ');
+      return [f.j, f.grade ? (t ? t.nomTableau : f.grade.slice(2)) : '', f.club || f.ville].filter(String).join(' · ');
     }
 
-    /** Barre de filtres avec le nombre de rencontres affichées. rs = toutes les rencontres, avant filtre. */
-    function barreFiltres(rs, f, lieu) {
-      lieu = lieu || lieuDe;
+    /** Barre de filtres avec le nombre de rencontres affichées. rs = toutes les rencontres, avant filtre ; base = celles de la journée choisie. */
+    function barreFiltres(rs, f, lieu, base) {
+      lieu = lieu || lieuDe; base = base || rs;
       var tabs = [], grades = [], villes = [], clubs = [];
       function ajouter(l, x) { if (x && l.indexOf(x) < 0) l.push(x); }
       rs.forEach(function (r) {
@@ -600,7 +612,7 @@
       function liste(l, choisi) { return l.sort(function (a, b) { return a.localeCompare(b, 'fr'); }).map(function (x) { return option(x, x, choisi); }).join(''); }
       // « Grade 1 (Dames et Messieurs) » n'est proposé que si les deux tableaux sont là.
       var doubles = grades.filter(function (g) { return f.grade === 'g:' + g || tabs.filter(function (t) { return gradeDe({ nomTableau: t.nom }) === g; }).length > 1; }).sort();
-      var n = filtrer(rs, f, lieu).length, dehors = f.club ? duGrade(rs, f).filter(function (r) { return joueDehors(r, f, lieu); }).length : 0;
+      var n = filtrer(base, f, lieu).length, dehors = f.club ? duGrade(base, f).filter(function (r) { return joueDehors(r, f, lieu); }).length : 0;
       var ou = f.club ? (f.ext ? ' de ' : ' à ') + f.club : f.ville ? ' à ' + f.ville : '';
       return '<div class="cvf"><label>Grade<select data-f="grade"><option value="">Tous les grades</option>'
         + doubles.map(function (g) { return option('g:' + g, g + ' (Dames et Messieurs)', f.grade); }).join('')
@@ -630,15 +642,25 @@
 
     /** Page complète dans bloc : filtres, bouton PDF (ce qui est affiché) et programme. Même rendu pour le live et l'aperçu. */
     function page(bloc, rs, titre, f) {
-      if (!rs.length) { bloc.innerHTML = html(rs); return; }
-      var vus = filtrer(rs, f);
-      bloc.innerHTML = barreFiltres(rs, f) + (vus.length ? '<div class="puces"><button type="button" class="imprBtn" data-p="tous">🖨 ' + (actif(f) ? 'Cette sélection (PDF)' : 'Convocations (PDF)') + '</button></div>' + html(vus)
+      if (!rs.length) { bloc.innerHTML = '<p class="vide">Aucune convocation pour le moment.</p>'; return; }
+      var js = journees(rs), titres = [];
+      js.forEach(function (j) { if (titres.indexOf(j.titre) < 0) titres.push(j.titre); });
+      if (titres.indexOf(f.j) < 0) f.j = '';
+      var base = !f.j ? rs : rs.filter(function (r) { return js.some(function (j) { return j.titre === f.j && j.rencontres.indexOf(r) >= 0; }); });
+      var vus = filtrer(base, f), choisies = restreindre(js, vus, f.j);
+      var choix = titres.length < 2 ? '' : '<div class="cvj puces" role="group" aria-label="Journée">' + [''].concat(titres).map(function (t) {
+        return '<button type="button" data-j="' + esc(t) + '" aria-pressed="' + (t === f.j) + '" class="' + (t === f.j ? 'actif' : '') + '">' + esc(t || 'Toutes les journées') + '</button>';
+      }).join('') + '</div>';
+      bloc.innerHTML = choix + barreFiltres(rs, f, null, base) + (vus.length ? '<div class="puces"><button type="button" class="imprBtn" data-p="tous">🖨 ' + (actif(f) || f.j ? 'Cette sélection (PDF)' : 'Convocations (PDF)') + '</button></div>' + html(choisies)
         : '<p class="vide">Aucune convocation pour ce choix.</p>');
       brancherFiltres(bloc, f, function () { page(bloc, rs, titre, f); });
-      var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(vus, titre, libelleFiltre(rs, f)); };
+      Array.prototype.forEach.call(bloc.querySelectorAll('[data-j]'), function (b) {
+        b.onclick = function () { f.j = b.getAttribute('data-j'); page(bloc, rs, titre, f); var a = bloc.querySelector('[data-j].actif'); if (a) a.focus({ preventScroll: true }); };
+      });
+      var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(choisies, titre, libelleFiltre(rs, f)); };
     }
 
-    function imprimer(rs, titre, filtre) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(rs)); }
+    function imprimer(js, titre, filtre) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(js)); }
 
     /** Fenêtre d'impression (« Enregistrer en PDF ») avec l'en-tête FRMT. La page doit contenir #impression. */
     function imprimerHtml(titre, sous, corps) {
@@ -651,7 +673,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, nommerWeekends: nommerWeekends, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
@@ -1651,6 +1673,7 @@
   // La page que verra le public, avec les seules convocations complètes et enregistrées.
   function apercuConvocations() {
     if (nbModifs()) { barre('Enregistrez d\'abord vos modifications.', 'rate'); return; }
+    var noms = {}; etat.conv.rencontres.forEach(function (r) { if (r.phase !== 'finale' && r.we) noms[r.we] = Convo.titreJournee(r); }); Convo.nommerWeekends(noms);
     var champs = CHAMPIONNATS.map(function (c) { return { c: c, rs: etat.conv.rencontres.filter(function (r) { return r.affichee && r.championnat === c.id; }) }; }).filter(function (x) { return x.rs.length; });
     app.innerHTML = '<div class="actions"><button type="button" class="btn secondaire" id="cvRetour">← Retour à la saisie</button></div>'
       + '<p class="ok">Aperçu : ' + (etat.conv.publiees ? 'ce que le public voit sur le live.' : 'ce que le public verra quand vous aurez publié.') + '</p>'
