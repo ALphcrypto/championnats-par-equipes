@@ -119,7 +119,8 @@
   .badge.en_cours::before { content: "● "; animation: pulse 1.4s infinite; }
   .badge.terminee { background: var(--vert-clair); color: var(--vert); }
   .badge.programmee, .badge.reportee { background: #eef1ef; color: var(--gris); }
-  .badge.forfait { background: #fff3e0; color: var(--ambre); }
+  .badge.forfait, .badge.arretee { background: #fff3e0; color: var(--ambre); }
+  .arret { font-size: 13px; color: var(--ambre); font-weight: 600; margin-top: 4px; }
   @keyframes pulse { 50% { opacity: .3; } }
 
   details summary { cursor: pointer; font-size: 13px; color: var(--vert); margin-top: 6px; font-weight: 600; list-style: none; }
@@ -410,6 +411,9 @@
     /** « Reportée », ou « Reportée (conditions météorologiques) » avec le motif enregistré. */
     function libelleReport(r) { return 'Reportée' + (r.motif ? ' (' + r.motif + ')' : ''); }
 
+    /** « Arrêtée (conditions météorologiques) » : rencontre commencée, à rejouer en entier ou doubles seulement. */
+    function libelleArret(r) { return 'Arrêtée' + (r.motif ? ' (' + r.motif + ')' : ''); }
+
     /** Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet. */
     function journees(rs) {
       var ordre = [], parCle = {};
@@ -441,7 +445,14 @@
                     + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
                     + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
                 }
-                return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + '</td>'
+                var arret = r.statut === 'arretee' ? '<b class="cv-report">' + esc(libelleArret(r)) + '</b>' : '';
+                var suite = r.arret === 'doubles' ? 'Simples terminés (' + r.score + '), doubles à jouer' : 'Toute la rencontre est rejouée';
+                if (arret && !r.reprise) {
+                  return '<tr class="cv-reportee"><td class="cv-quand">' + arret + (r.arretLe ? '<small>le ' + esc(jourLong(r.arretLe).toLowerCase()) + '</small>' : '') + '<small>' + esc(suite) + '</small><small>Nouvelle date à confirmer</small></td>'
+                    + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
+                    + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
+                }
+                return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + (arret ? '<small>' + arret + '</small><small>' + esc(suite) + '</small>' : '') + '</td>'
                   + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
                   + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
               }).join('') + '</table></div>';
@@ -543,7 +554,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
@@ -673,26 +684,36 @@
     }).withFailureHandler(function (e) { if (!silencieux) erreur(e); }).donneesLive(demande);
   }
 
+  /** Arrêt définitif (règles générales, point 11 b) : rencontre rejouée en entier, ou doubles seulement si les simples sont terminés. */
+  function texteArret(r) {
+    var n = r.matchs.filter(function (m) { return /^D\d/.test(m.code) && !m.vainqueur && !m.particularite; }).length;
+    var quand = r.reprise ? Convo.jourLong(r.date).toLowerCase() + ' à ' + heure(r.heure) + ', ' + r.lieu + '.' : 'nouvelle date à confirmer.';
+    return 'Arrêtée' + (r.motif ? ' en raison des ' + r.motif : '') + '. ' + (r.arret === 'doubles'
+      ? 'Simples terminés, ' + (n > 1 ? 'doubles' : 'double') + ' à jouer : ' : 'Simples non terminés, toute la rencontre est rejouée : ') + quand;
+  }
+
   function carteRencontre(r) {
-    var R = r.resultat, aJoue = r.statut === 'en_cours' || r.statut === 'terminee' || r.forfait;
+    var R = r.resultat, arret = r.statut === 'arretee', aJoue = r.arret === 'doubles' || r.statut === 'en_cours' || r.statut === 'terminee' || r.forfait;
     var gA = R.vainqueur === 'A', gB = R.vainqueur === 'B';
     var statut = r.forfait ? 'Forfait ' + (r.forfait === 'A' ? r.equipeA : r.equipeB)
-      : (r.statut === 'reportee' ? Convo.libelleReport(r) : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée' }[r.statut]);
-    var quand = [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' · ') || 'Date et heure à confirmer';
+      : (r.statut === 'reportee' ? Convo.libelleReport(r) : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', arretee: 'Arrêtée' }[r.statut]);
+    // Reprise fixée : en haut, le jour de l'arrêt ; la nouvelle date est dans le message d'arrêt.
+    var quand = r.reprise ? jour(r.arretLe) : [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' · ') || 'Date et heure à confirmer';
     // Forfait : on affiche « W.O. » (le score compte toujours dans le classement).
     var ptsA = !aJoue ? '' : r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA);
     var ptsB = !aJoue ? '' : r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
-    var h = '<div class="renc ' + esc(r.statut) + '"><div class="renc-haut"><span class="quand">' + esc(quand) + (r.lieu ? ' · ' + esc(r.lieu) : '') + '</span>'
+    var h = '<div class="renc ' + esc(r.statut) + '"><div class="renc-haut"><span class="quand">' + esc(quand) + (r.lieu && !r.reprise ? ' · ' + esc(r.lieu) : '') + '</span>'
       + '<span class="badge ' + (r.forfait ? 'forfait' : esc(r.statut)) + '">' + esc(statut) + '</span></div>'
       + '<div class="eq ' + (gA ? 'gagne' : gB ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeA) + '</span><span class="pts">' + ptsA + '</span></div>'
       + '<div class="eq ' + (gB ? 'gagne' : gA ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeB) + '</span><span class="pts">' + ptsB + '</span></div>';
+    if (arret) h += '<div class="arret">' + esc(texteArret(r)) + '</div>';
     var bas = [];
     if (R.acquisPar && r.statut === 'en_cours') bas.push('Acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB));
     if (r.ja || r.convoquee) bas.push('JA ' + esc(Convo.ja(r)));
     if (bas.length) h += '<div class="renc-bas">' + bas.join(' · ') + '</div>';
     var joues = r.matchs.filter(function (m) { return m.vainqueur || m.particularite; });
     if (joues.length) {
-      h += '<details' + (r.statut === 'en_cours' ? ' open' : '') + '><summary>Détail des matchs</summary><table class="matchs">'
+      h += '<details' + (r.statut === 'en_cours' || arret ? ' open' : '') + '><summary>Détail des matchs</summary><table class="matchs">'
         + r.matchs.map(function (m) {
           var sc = m.particularite === 'W.O.' ? 'W.O.' : m.particularite === 'Non joué' ? 'non joué' : esc(m.score) + (m.particularite === 'Abandon' ? ' ab.' : '');
           return '<tr><td class="code">' + esc(m.code) + '</td><td class="j ' + (m.vainqueur === 'A' ? 'gagne' : '') + '">' + esc(m.joueursA || r.equipeA) + '</td>'
@@ -717,11 +738,11 @@
     var colonnes = tf.tours.map(function (t) {
       return '<div class="tf-tour"><div class="tf-nom">' + esc(t.nom) + '</div><div class="tf-matchs">' + t.matchs.map(function (m) {
         var r = parId[m.id] || {};
-        var joue = m.pointsA !== undefined && (m.termine || r.statut === 'en_cours' || m.forfait);
+        var joue = m.pointsA !== undefined && (m.termine || r.statut === 'en_cours' || r.arret === 'doubles' || m.forfait);
         var sA = !joue ? '' : m.forfait ? (m.forfait === 'B' ? 'W.O.' : '') : pts(m.pointsA);
         var sB = !joue ? '' : m.forfait ? (m.forfait === 'A' ? 'W.O.' : '') : pts(m.pointsB);
         var gA = m.vainqueur === 'A' && !m.bye, gB = m.vainqueur === 'B' && !m.bye;
-        var quand = m.bye ? 'Qualifié d\'office' : [r.date ? jour(r.date) : '', heure(r.heure), r.lieu ? esc(r.lieu) : ''].filter(String).join(' · ') || 'Date à fixer';
+        var quand = m.bye ? 'Qualifié d\'office' : (r.statut === 'arretee' ? (r.reprise ? 'Arrêtée, nouvelle date : ' : 'Arrêtée · ') : '') + ([r.date ? jour(r.date) : '', heure(r.heure), r.lieu ? esc(r.lieu) : ''].filter(String).join(' · ') || 'Date à fixer');
         return '<div class="tf-match' + (m.bye ? ' bye' : '') + '"><div class="tf-quand">' + quand + '</div>'
           + cote(m.a, gA, gB, sA) + cote(m.b, gB, gA, sB) + '</div>';
       }).join('') + '</div></div>';
@@ -815,7 +836,7 @@
   }
 
   function scoreRencontre(r) {
-    var R = r.resultat, aJoue = r.statut === 'en_cours' || r.statut === 'terminee' || r.forfait;
+    var R = r.resultat, aJoue = r.statut === 'en_cours' || r.statut === 'terminee' || r.arret === 'doubles' || r.forfait;
     if (!aJoue) return '–';
     if (r.forfait) return r.forfait === 'B' ? 'W.O. – 0' : '0 – W.O.';
     return pts(R.pointsA) + ' – ' + pts(R.pointsB);
@@ -824,8 +845,8 @@
   function lignesRencontre(r) {
     var R = r.resultat, gA = R.vainqueur === 'A', gB = R.vainqueur === 'B';
     var statut = r.forfait ? 'Forfait ' + (r.forfait === 'A' ? r.equipeA : r.equipeB)
-      : (r.statut === 'reportee' ? Convo.libelleReport(r) : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée' }[r.statut]) || '';
-    var quand = [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' ');
+      : (r.statut === 'reportee' ? Convo.libelleReport(r) : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', arretee: Convo.libelleArret(r) }[r.statut]) || '';
+    var quand = (r.reprise ? (r.arret === 'doubles' ? 'Doubles : ' : 'Rejouée : ') : '') + [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' ');
     var h = '<tr class="pr-r"><td class="pr-quand">' + esc(quand || '—') + (r.lieu ? '<br><span>' + esc(r.lieu) + '</span>' : '') + '</td>'
       + '<td class="pr-a' + (gA ? ' g' : '') + '">' + esc(r.equipeA) + '</td><td class="pr-sc">' + scoreRencontre(r) + '</td>'
       + '<td class="pr-b' + (gB ? ' g' : '') + '">' + esc(r.equipeB) + '</td><td class="pr-st">' + esc(statut) + '</td></tr>';

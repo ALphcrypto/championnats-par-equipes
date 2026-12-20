@@ -123,7 +123,8 @@
   .badge.en_cours::before { content: "● "; animation: pulse 1.4s infinite; }
   .badge.terminee { background: var(--vert-clair); color: var(--vert); }
   .badge.programmee, .badge.reportee { background: #eef1ef; color: var(--gris); }
-  .badge.forfait { background: #fff3e0; color: var(--ambre); }
+  .badge.forfait, .badge.arretee { background: #fff3e0; color: var(--ambre); }
+  .arret { font-size: 13px; color: var(--ambre); font-weight: 600; margin-top: 4px; }
   @keyframes pulse { 50% { opacity: .3; } }
 
   details summary { cursor: pointer; font-size: 13px; color: var(--vert); margin-top: 6px; font-weight: 600; list-style: none; }
@@ -472,6 +473,9 @@
     /** « Reportée », ou « Reportée (conditions météorologiques) » avec le motif enregistré. */
     function libelleReport(r) { return 'Reportée' + (r.motif ? ' (' + r.motif + ')' : ''); }
 
+    /** « Arrêtée (conditions météorologiques) » : rencontre commencée, à rejouer en entier ou doubles seulement. */
+    function libelleArret(r) { return 'Arrêtée' + (r.motif ? ' (' + r.motif + ')' : ''); }
+
     /** Journées dans l'ordre (phase finale à la fin), avec leurs tableaux dans l'ordre du Sheet. */
     function journees(rs) {
       var ordre = [], parCle = {};
@@ -503,7 +507,14 @@
                     + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
                     + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
                 }
-                return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + '</td>'
+                var arret = r.statut === 'arretee' ? '<b class="cv-report">' + esc(libelleArret(r)) + '</b>' : '';
+                var suite = r.arret === 'doubles' ? 'Simples terminés (' + r.score + '), doubles à jouer' : 'Toute la rencontre est rejouée';
+                if (arret && !r.reprise) {
+                  return '<tr class="cv-reportee"><td class="cv-quand">' + arret + (r.arretLe ? '<small>le ' + esc(jourLong(r.arretLe).toLowerCase()) + '</small>' : '') + '<small>' + esc(suite) + '</small><small>Nouvelle date à confirmer</small></td>'
+                    + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
+                    + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja cv-sans"></td></tr>';
+                }
+                return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + (arret ? '<small>' + arret + '</small><small>' + esc(suite) + '</small>' : '') + '</td>'
                   + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + '</td>'
                   + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
               }).join('') + '</table></div>';
@@ -605,7 +616,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
@@ -853,7 +864,7 @@
         if (x.genre === 'nouvelle') {
           if (r.statut) return titre + '\n*' + r.statut + '*. La nouvelle date vous sera communiquée.';
           liens++;
-          return (simple ? '' : '*Nouvelle rencontre*\n') + '*' + quand(r, true) + ', ' + ou(r) + '*\n' + r.nomTableau + ' : ' + equipes(r) + '\nSaisie des scores : ' + r.lien;
+          return (simple ? '' : '*Nouvelle rencontre*\n') + '*' + quand(r, true) + ', ' + ou(r) + '*\n' + r.nomTableau + ' : ' + equipes(r) + (r.reprise ? '\n' + r.reprise : '') + '\nSaisie des scores : ' + r.lien;
         }
         var t = titre, a = x.avant;
         if (a.date !== r.date || a.heure !== r.heure || a.lieu !== r.lieu || (a.statut || '') !== r.statut) {
@@ -861,6 +872,7 @@
             + '\nMaintenant : ' + (r.statut ? '*' + r.statut + '*. La nouvelle date vous sera communiquée.' : '*' + quand(r) + ', ' + ou(r) + '*');
         }
         if (r.statut) return t;
+        if (r.reprise) t += '\n' + r.reprise;
         if (a.empreinte !== r.empreinte) { liens++; return t + '\nNouveau lien de saisie (l\'ancien ne marche plus) : ' + r.lien; }
         return t + '\nVotre lien de saisie reste le même. Il s\'ouvrira le jour de la rencontre à ' + d.ouverture + '.';
       });
@@ -999,7 +1011,7 @@
         + (d.finale ? '<option value="finale"' + (we === 'finale' ? ' selected' : '') + '>Phase finale (date à fixer)</option>' : '') + '</select></div>'
         + '<div class="carte"><table>' + rs.map(function (r) {
           return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
-            + (r.forfait ? 'W.O.' : r.statut === 'programmee' || r.statut === 'reportee' ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée' }[r.statut] + '</span></td></tr>';
+            + (r.forfait ? 'W.O.' : r.statut === 'programmee' || r.statut === 'reportee' || (r.statut === 'arretee' && !(r.pointsA + r.pointsB)) ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée', arretee: 'Arrêtée' }[r.statut] + '</span></td></tr>';
         }).join('') + '</table></div>';
       brancherOnglets('resultats');
       document.getElementById('w').onchange = function (e) { listeAdmin(e.target.value); };
@@ -1044,6 +1056,11 @@
     if (!Object.keys(m).length) delete etat.modifs[r.id];
   }
   function clubHote(r) { var c = String(r.equipeA).replace(/\s*\([A-Z]\)$/, ''); return etat.conv.clubs.indexOf(c) >= 0 ? c : ''; }
+  /** Club de l'équipe qui n'a pas reçu : c'est là que se jouent les doubles d'une rencontre arrêtée après les simples. */
+  function terrainAdverse(r) {
+    var a = String(r.equipeA).replace(/\s*\([A-Z]\)$/, ''), b = String(r.equipeB).replace(/\s*\([A-Z]\)$/, '');
+    return r.lieu === b ? a : b;
+  }
   // Lieu affiché dans la ligne : saisi, ou club qui reçoit tant que rien n'est saisi.
   function lieuPrevu(r) { return valeur(r, 'lieu') || (valeur(r, 'date') || valeur(r, 'heure') ? '' : clubHote(r)); }
   function cleJournee(r) { return r.phase === 'finale' ? 'finale' : r.we; }
@@ -1077,7 +1094,7 @@
     document.getElementById('sousTitre').textContent = 'Convocations des rencontres à jouer';
     app.innerHTML = ongletsAdmin('convocations')
       + '<div class="carte cvEtat ' + (d.publiees ? 'ouvert' : '') + '"><b>' + (d.publiees ? 'Publication automatique active' : 'Pas encore publié') + '</b>'
-      + '<p class="discret">' + (d.publiees ? 'Une convocation apparaît sur le live dès que la date, l\'heure et le lieu sont enregistrés. Sans juge-arbitre, le live affiche « TBC ». Une rencontre reportée (liste Statut) s\'affiche « Reportée », avec son motif.'
+      + '<p class="discret">' + (d.publiees ? 'Une convocation apparaît sur le live dès que la date, l\'heure et le lieu sont enregistrés. Sans juge-arbitre, le live affiche « TBC ». Une rencontre reportée (liste Statut) s\'affiche « Reportée », avec son motif. Une rencontre arrêtée attend ici sa nouvelle date.'
         : 'Vous seul voyez ces convocations. Regardez l\'aperçu, puis publiez.') + ' ' + pretes + ' convocation' + (pretes > 1 ? 's prêtes.' : ' prête.') + '</p>'
       + '<div class="actions"><button type="button" class="btn secondaire" id="cvApercu">Aperçu</button>'
       + (d.publiees ? '<button type="button" class="btn danger" id="cvPublier">Suspendre la publication</button>' : '<button type="button" class="btn" id="cvPublier"' + (pretes ? '' : ' disabled') + '>Publier sur le live</button>') + '</div></div>'
@@ -1108,6 +1125,11 @@
           var k = champ.getAttribute('data-k'), v = champ.value;
           if (k !== 'heure' && !confirmerJA(r, k, v)) { champ.value = k === 'lieu' ? lieuPrevu(r) : valeur(r, k) || ''; return; }
           modifier(r, k, k === 'heure' ? v.replace(':', 'h') : v);
+          // Rencontre arrêtée après les simples : les doubles se jouent sur le terrain adverse, proposé avec la nouvelle date.
+          if (k === 'date' && r.arret === 'doubles' && (!r.date || r.date === r.arretLe) && v && v !== r.arretLe && valeur(r, 'lieu') === r.lieu) {
+            var adv = terrainAdverse(r);
+            if (etat.conv.clubs.indexOf(adv) >= 0 && confirmerJA(r, 'lieu', adv)) { modifier(r, 'lieu', adv); bloc.querySelector('[data-k="lieu"]').value = adv; }
+          }
           // Le club qui reçoit est proposé : il est enregistré avec la première information saisie.
           var lieu = bloc.querySelector('[data-k="lieu"]');
           if (k !== 'lieu' && k !== 'report' && !valeur(r, 'lieu') && lieu.value) modifier(r, 'lieu', lieu.value);
@@ -1302,7 +1324,7 @@
       + '<fieldset id="cvForm">' + cles.map(function (k) {
         return '<div class="carte"><h3 class="cvTitre">' + esc(jour(k)) + '</h3>' + jours[k].map(function (x) {
           var r = parId[x.id];
-          return '<div class="cvLigne dsR" data-id="' + esc(x.id) + '"><div><b>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + '</b><div class="discret">' + esc([x.tableau, x.club, x.heure, x.jouee ? '' : 'à venir'].filter(String).join(' · ')) + (x.forfait ? ' · forfait (50 %)' : '') + '</div>'
+          return '<div class="cvLigne dsR" data-id="' + esc(x.id) + '"><div><b>' + esc(x.equipeA) + ' - ' + esc(x.equipeB) + '</b><div class="discret">' + esc([x.tableau, x.club, x.heure, x.jouee ? '' : r.statut === 'arretee' ? 'arrêtée' : 'à venir'].filter(String).join(' · ')) + (x.forfait ? ' · forfait (50 %)' : '') + '</div>'
               + (clubsEnConflit(r).length ? '<div class="cvRepere manque">JA aussi à ' + esc(clubsEnConflit(r).join(', ')) + ' ce jour</div>' : '') + '</div>'
             + '<select aria-label="Juge-arbitre"' + (x.jouee && !d.designations.jaModifiable ? ' disabled' : '') + '>' + optionsJA(r, true) + '</select>'
             + '<div class="dsM"><b>' + (x.ja ? dh(x.montant) : '—') + '</b>' + (valeur(r, 'ja') !== r.ja ? '<small>● avant : ' + esc(r.ja || 'TBC') + '</small>' : '') + '</div></div>';
@@ -1530,7 +1552,7 @@
       + '<label>Date<input type="date" data-k="date" value="' + esc(valeur(r, 'date')) + '"></label>'
       + '<label>Heure<input type="time" data-k="heure" value="' + (h ? ('0' + h[1]).slice(-2) + ':' + h[2] : '') + '"></label>'
       + '<label>Lieu<select data-k="lieu"><option value="">—</option>' + clubs.map(function (c) { return '<option' + (c === lieu ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>'
-      + '<label class="cvStatut">Statut<select data-k="report">' + Convo.REPORTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (valeur(r, 'report') || '') ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="cvStatut">Statut' + (r.statut === 'arretee' ? '<select disabled><option>' + esc(Convo.libelleArret(r)) + '</option></select></label>' : '<select data-k="report">' + Convo.REPORTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (valeur(r, 'report') || '') ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>')
       + '<label><span class="cvTitreJA">' + esc(titreJA(r)) + '</span><select data-k="ja">' + optionsJA(r) + '</select></label></div></div>';
   }
 
@@ -1544,9 +1566,16 @@
       e.textContent = (etat.modifs[r.id] ? '● ' : '') + Convo.libelleReport({ motif: report === 'meteo' ? 'conditions météorologiques' : '' }) + ' · affichée ainsi sur le live';
       return;
     }
+    // Arrêtée : toute la rencontre est rejouée, ou seulement les doubles ; une autre date que celle de l'arrêt la reprogramme.
+    var arret = r.statut !== 'arretee' ? '' : r.arret === 'doubles' ? ' · doubles à jouer, simples ' + r.score : ' · à rejouer en entier';
+    if (arret && (!valeur(r, 'date') || valeur(r, 'date') === r.arretLe)) {
+      e.className = 'cvRepere manque';
+      e.textContent = (etat.modifs[r.id] ? '● ' : '') + 'Arrêtée' + arret + ' · mettez la nouvelle date';
+      return;
+    }
     var ailleurs = clubsEnConflit(r);
     e.className = 'cvRepere ' + (indispo || ailleurs.length ? 'manque' : manque.length ? (vide ? '' : 'manque') : 'pret');
-    e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC') + (indispo ? ' · JA non disponible' : '')
+    e.textContent = (etat.modifs[r.id] ? '● ' : '') + (vide ? 'À saisir' : manque.length ? 'Manque ' + manque.map(function (k) { return CHAMPS[k]; }).join(' et ') : valeur(r, 'ja') ? 'Complète' : 'Complète · JA TBC') + arret + (indispo ? ' · JA non disponible' : '')
       + (ailleurs.length ? ' · JA aussi à ' + ailleurs.join(', ') + ' ce jour' : '')
       + (etat.prop && etat.modifs[r.id] && etat.prop.choix[r.id] && etat.prop.choix[r.id] === valeur(r, 'ja') ? ' · JA proposé' : '');
   }
@@ -1644,8 +1673,15 @@
 
   function htmlAvis() {
     var v = etat.vue, r = v.rencontre, R = v.resultat, h = '';
+    if (r.statut === 'arretee') {
+      var score = pts(R.pointsA) + '-' + pts(R.pointsB), quand = r.reprise ? Convo.jourLong(r.date).toLowerCase() + ' à ' + r.heure + ', ' + r.lieu : '';
+      var suite = r.arret === 'doubles' ? 'Les simples sont terminés (' + score + ') : seuls les doubles restent à jouer' : 'Les simples n\'étaient pas terminés : toute la rencontre est rejouée';
+      h += '<p class="erreur">' + esc(!r.enPause ? suite + '.'
+        : Convo.libelleArret(r) + '. ' + suite + (r.arret === 'doubles' && v.estAdmin && !quand ? ', sur le terrain adverse (' + terrainAdverse(r) + ')' : '') + '. '
+          + (quand ? 'Nouvelle date : ' + quand + '.' : v.estAdmin ? 'Mettez la nouvelle date dans l\'onglet Convocations.' : 'La nouvelle date sera communiquée par la fédération.')) + '</p>';
+    }
     if (r.forfait) h += '<p class="erreur">Forfait de ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '.</p>';
-    if (R.acquisPar && !cloturee()) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
+    if (R.acquisPar && !cloturee() && !r.enPause) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
     if (R.doubleDecisif && !R.vainqueur) h += '<p class="erreur">Égalité : saisissez le double décisif (super tie-break à 10).</p>';
     if (cloturee() && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez la fédération.</p>';
     return h;
@@ -1665,8 +1701,10 @@
   function htmlBas() {
     var v = etat.vue, r = v.rencontre, fini = cloturee();
     return '<div class="carte"><b>Rencontre</b><div class="actions">'
-      + (!fini ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
-      + (!r.forfait && (!fini || v.estAdmin) ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
+      + (!fini && !r.enPause ? '<button class="btn" data-act="terminee">Clôturer la rencontre</button>' : '')
+      + (v.estAdmin && !fini && !r.enPause ? '<button class="btn secondaire" data-act="arreter">Arrêt définitif (météo)</button>' : '')
+      + (v.estAdmin && r.enPause ? '<button class="btn secondaire" data-act="reprendre">Annuler l\'arrêt</button>' : '')
+      + (!r.forfait && (v.estAdmin || (!fini && !r.enPause)) ? '<button class="btn danger" data-act="forfaitA">Forfait ' + esc(r.equipeA) + '</button><button class="btn danger" data-act="forfaitB">Forfait ' + esc(r.equipeB) + '</button>' : '')
       + (v.estAdmin && fini ? '<button class="btn secondaire" data-act="rouvrir">Rouvrir</button>' : '')
       + (v.estAdmin && r.forfait ? '<button class="btn secondaire" data-act="annulerForfait">Annuler le forfait</button>' : '')
       + (v.estAdmin ? '<button class="btn secondaire" id="retour">Liste des rencontres</button>' : '')
@@ -1718,12 +1756,20 @@
     document.getElementById('score').innerHTML = '<div class="tableauScore"><span>' + esc(r.equipeA) + ' ' + sA + '</span><span>' + sB + ' ' + esc(r.equipeB) + '</span></div>';
     document.getElementById('avis').innerHTML = htmlAvis();
     document.getElementById('bas').innerHTML = htmlBas();
-    blocs().forEach(function (b) { b.querySelector('[data-save]').disabled = cloturee() && !v.estAdmin; marquer(b); });
+    blocs().forEach(function (b) { b.querySelector('[data-save]').disabled = (cloturee() && !v.estAdmin) || (r.enPause && (!v.estAdmin || r.arret === 'rejouer')); marquer(b); });
     Array.prototype.forEach.call(app.querySelectorAll('[data-act]'), function (b) {
       b.onclick = function () {
         var act = b.getAttribute('data-act');
-        var txt = { terminee: 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.', forfaitA: 'Déclarer le forfait de ' + r.equipeA + ' ?', forfaitB: 'Déclarer le forfait de ' + r.equipeB + ' ?', rouvrir: 'Rouvrir la rencontre ?', annulerForfait: 'Annuler le forfait ?' }[act];
-        if (!confirm((/^(terminee|forfait)/.test(act) ? texteBrouillons() : '') + txt)) return;
+        var score = pts(R.pointsA) + '-' + pts(R.pointsB), reste = R.restant && !R.acquisPar ? matchsVisibles(v).filter(function (m) { return !m.vainqueur && !m.particularite; }).map(function (m) { return m.code; }) : [];
+        if (act === 'arreter' && R.acquisPar) { message('erreur', 'Victoire déjà acquise à ' + (R.acquisPar === 'A' ? r.equipeA : r.equipeB) + ' : la rencontre n\'est pas rejouée (règles générales, point 11 b). Enregistrez les matchs restants 6-0 6-0, puis clôturez.'); return; }
+        var simples = v.matchs.filter(function (m) { return m.type === 'simple' && !m.vainqueur && !m.particularite; }).map(function (m) { return m.code; });
+        var txt = { terminee: (reste.length ? 'Attention : ' + reste.join(', ') + (reste.length > 1 ? ' ne sont pas joués.' : ' n\'est pas joué.') + ' Le résultat final sera ' + score + '.\nSi la rencontre est arrêtée par la météo, ne la clôturez pas' + (v.estAdmin ? ' : utilisez « Arrêt définitif (météo) ».' : ' : appelez la fédération.') + '\n\n' : '') + 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.',
+          arreter: 'Arrêt définitif en raison des conditions météorologiques ?\n\n' + (simples.length
+            ? simples.join(', ') + (simples.length > 1 ? ' ne sont pas enregistrés' : ' n\'est pas enregistré') + ' : les points sont annulés (' + score + ') et TOUTE la rencontre sera rejouée. Si un simple est terminé, enregistrez-le d\'abord.'
+            : 'Les simples sont terminés : le score de ' + score + ' est gardé, seuls les doubles seront joués, sur le terrain adverse (' + terrainAdverse(r) + ').')
+            + '\n\nSi le jeu peut reprendre aujourd\'hui, annulez : laissez la rencontre en cours.',
+          reprendre: 'Annuler l\'arrêt ? La rencontre redevient « En cours », avec les scores enregistrés avant l\'arrêt.', forfaitA: 'Déclarer le forfait de ' + r.equipeA + ' ?', forfaitB: 'Déclarer le forfait de ' + r.equipeB + ' ?', rouvrir: 'Rouvrir la rencontre ?', annulerForfait: 'Annuler le forfait ?' }[act];
+        if (!confirm((/^(terminee|forfait|arreter)/.test(act) ? texteBrouillons() : '') + txt)) return;
         boutons(true);
         message('', 'Enregistrement…');
         google.script.run.withSuccessHandler(function (s) { mettreAJour(JSON.parse(s)); message('ok', 'Enregistré.'); })
