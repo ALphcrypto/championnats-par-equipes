@@ -217,6 +217,9 @@
   /* Convocations : filtres Grade, Ville, Club */
   .cvj.puces { flex-wrap: wrap; overflow: visible; gap: 8px; margin-bottom: 10px; }
   .cvj.puces button { padding: 9px 15px; font-weight: 650; }
+  .cvs.puces { flex-wrap: wrap; overflow: visible; gap: 8px; margin: 10px 0 0; }
+  .cvs.puces button { padding: 8px 14px; font-weight: 650; }
+  .cvs.puces button span { opacity: .7; font-weight: 600; margin-left: 2px; }
   .cvf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .cvf label { font-size: 12px; color: var(--gris); min-width: 0; }
   .cvf label:first-child { grid-column: 1 / -1; }
@@ -481,15 +484,19 @@
     function libelleArret(r) { return 'Arrêtée' + (r.motif ? ' (' + r.motif + ')' : ''); }
 
     /**
-     * Samedi du week-end où se joue une rencontre de poule reportée à un week-end plus tard que celui de sa journée, ou ''.
-     * Du vendredi au dimanche seulement : une date en semaine reste dans sa journée.
+     * Samedi de la semaine (du lundi au dimanche) où se joue une rencontre de poule programmée plus tard que la semaine de sa journée, ou ''.
+     * Exemple : une rencontre de la 2e journée rejouée le mercredi 23 décembre va aussi dans la convocation du 26-27 décembre.
      */
     function weekendJoue(r) {
       if (r.phase === 'finale' || !r.we || !r.date || r.statut === 'reportee' || (r.statut === 'arretee' && !r.reprise)) return '';
-      var d = dt(r.date), ecart = { 5: 1, 6: 0, 0: -1 }[d.getUTCDay()];
-      if (ecart === undefined) return '';
-      var samedi = new Date(d.getTime() + ecart * 864e5).toISOString().slice(0, 10);
+      var d = dt(r.date), jour = d.getUTCDay();
+      var samedi = new Date(d.getTime() + (jour === 0 ? -1 : 6 - jour) * 864e5).toISOString().slice(0, 10);
       return samedi > r.we ? samedi : '';
+    }
+    /** « Semaine du 28 décembre 2026 au 3 janvier 2027 » : du lundi au dimanche autour du samedi donné. */
+    function semaine(samedi) {
+      var s = dt(samedi).getTime();
+      return 'Semaine ' + periode([{ date: new Date(s - 5 * 864e5).toISOString().slice(0, 10) }, { date: new Date(s + 864e5).toISOString().slice(0, 10) }]);
     }
     // Nom de la journée de chaque week-end { samedi: '3e journée' } : utile tant qu'aucune de ses rencontres n'est programmée.
     var nomsWeekends = {};
@@ -513,7 +520,7 @@
         var we = weekendJoue(r); if (!we) return;
         // Avec son tableau si ce week-end a plusieurs journées, sinon avec la journée la plus fournie.
         var l = ordre.filter(function (j) { return j.we === we && j.n; }).sort(function (a, b) { return (b.ids[r.tableau] ? 1 : 0) - (a.ids[r.tableau] ? 1 : 0) || b.n - a.n; });
-        autres[r.id] = l[0] || groupe(we + '|', we, nomsWeekends[we] || 'Week-end ' + periode([{ date: we }, { date: new Date(dt(we).getTime() + 864e5).toISOString().slice(0, 10) }]));
+        autres[r.id] = l[0] || groupe(we + '|', we, nomsWeekends[we] || semaine(we));
       });
       rs.forEach(function (r) {
         [parCle[cleDe(r)], autres[r.id]].forEach(function (j) {
@@ -541,7 +548,7 @@
       return js.map(function (j) {
         // Une rencontre partie à un autre week-end n'allonge pas les dates de sa journée.
         var propres = j.rencontres.filter(function (r) { return r.we !== j.we || !weekendJoue(r); });
-        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.titre.indexOf('Week-end') === 0 ? '' : periode(propres.length ? propres : j.rencontres)) + '</span></h3>'
+        return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.titre.indexOf('Semaine') === 0 ? '' : periode(propres.length ? propres : j.rencontres)) + '</span></h3>'
           + j.tableaux.map(function (t) {
             return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
               + t.rencontres.slice().sort(parDate).map(function (r) {
@@ -570,9 +577,10 @@
     }
 
     // ---- Filtres Grade, Ville, Club ----------------------------------------
-    // f = { grade, ville, club, ext, j }. Ville et club = le lieu où la rencontre se joue. j : titre de la journée choisie (page publique et aperçu).
-    // ext : avec un club choisi, ajoute ses rencontres à l'extérieur.
-    function nouveauFiltre() { return { grade: '', ville: '', club: '', ext: false, j: '' }; }
+    // f = { grade, ville, club, sens, j }. Ville = où la rencontre se joue. j : titre de la journée choisie (page publique et aperçu).
+    // Avec un club choisi, sens : '' toutes ses rencontres, 'recoit' celles jouées chez lui, 'part' celles où une de ses équipes se déplace.
+    var SENS = [['', 'Toutes'], ['recoit', 'Reçoit'], ['part', 'Se déplace']];
+    function nouveauFiltre() { return { grade: '', ville: '', club: '', sens: '', j: '' }; }
     function lieuDe(r) { return r.lieu; }
     function clubDe(equipe) { return String(equipe).replace(/\s*\([A-Z]\)$/, ''); }
     function gradeDe(r) { return r.nomTableau.replace(/\s*(Dames|Messieurs)\s*$/i, ''); }
@@ -584,15 +592,16 @@
     function filtrer(rs, f, lieu) {
       lieu = lieu || lieuDe;
       return duGrade(rs, f).filter(function (r) {
-        if (f.club) return lieu(r) === f.club || (f.ext && joueDehors(r, f, lieu));
+        if (f.club) { var ici = lieu(r) === f.club; return f.sens === 'recoit' ? ici : f.sens === 'part' ? joueDehors(r, f, lieu) : ici || joueDehors(r, f, lieu); }
         return !f.ville || VILLES[lieu(r)] === f.ville;
       });
     }
 
-    /** « Grade 3 Dames · Rabat » ou « Grade 3 Dames · USCM », pour le titre du PDF. */
+    /** « Grade 3 Dames · Rabat » ou « 3e journée · COC reçoit », pour le titre du PDF. */
     function libelleFiltre(rs, f) {
       var t = rs.filter(function (r) { return 't:' + r.tableau === f.grade; })[0];
-      return [f.j, f.grade ? (t ? t.nomTableau : f.grade.slice(2)) : '', f.club || f.ville].filter(String).join(' · ');
+      var club = f.club ? f.club + (f.sens === 'recoit' ? ' reçoit' : f.sens === 'part' ? ' se déplace' : '') : '';
+      return [f.j, f.grade ? (t ? t.nomTableau : f.grade.slice(2)) : '', club || f.ville].filter(String).join(' · ');
     }
 
     /** Barre de filtres avec le nombre de rencontres affichées. rs = toutes les rencontres, avant filtre ; base = celles de la journée choisie. */
@@ -612,15 +621,22 @@
       function liste(l, choisi) { return l.sort(function (a, b) { return a.localeCompare(b, 'fr'); }).map(function (x) { return option(x, x, choisi); }).join(''); }
       // « Grade 1 (Dames et Messieurs) » n'est proposé que si les deux tableaux sont là.
       var doubles = grades.filter(function (g) { return f.grade === 'g:' + g || tabs.filter(function (t) { return gradeDe({ nomTableau: t.nom }) === g; }).length > 1; }).sort();
-      var n = filtrer(base, f, lieu).length, dehors = f.club ? duGrade(base, f).filter(function (r) { return joueDehors(r, f, lieu); }).length : 0;
-      var ou = f.club ? (f.ext ? ' de ' : ' à ') + f.club : f.ville ? ' à ' + f.ville : '';
+      var n = filtrer(base, f, lieu).length, sens = '';
+      var ou = f.club ? (f.sens === 'recoit' ? ' à ' + f.club : ' de ' + f.club + (f.sens === 'part' ? ' à l\'extérieur' : '')) : f.ville ? ' à ' + f.ville : '';
+      if (f.club) {
+        var g = duGrade(base, f), compte = { recoit: g.filter(function (r) { return lieu(r) === f.club; }).length, part: g.filter(function (r) { return joueDehors(r, f, lieu); }).length };
+        compte[''] = compte.recoit + compte.part;
+        sens = '<div class="cvs puces" role="group" aria-label="Rencontres de ' + esc(f.club) + '">' + SENS.map(function (x) {
+          var choisi = (f.sens || '') === x[0];
+          return '<button type="button" data-f-sens="' + x[0] + '" aria-pressed="' + choisi + '" class="' + (choisi ? 'actif' : '') + '">' + esc(x[1]) + ' <span>' + compte[x[0]] + '</span></button>';
+        }).join('') + '</div>';
+      }
       return '<div class="cvf"><label>Grade<select data-f="grade"><option value="">Tous les grades</option>'
         + doubles.map(function (g) { return option('g:' + g, g + ' (Dames et Messieurs)', f.grade); }).join('')
         + tabs.map(function (t) { return option('t:' + t.id, t.nom, f.grade); }).join('') + '</select></label>'
         + '<label>Ville<select data-f="ville"><option value="">Toutes les villes</option>' + liste(villes, f.ville) + '</select></label>'
-        + '<label>Club<select data-f="club"><option value="">Tous les clubs</option>' + liste(clubs, f.club) + '</select></label></div>'
+        + '<label>Club<select data-f="club"><option value="">Tous les clubs</option>' + liste(clubs, f.club) + '</select></label></div>' + sens
         + '<div class="cvf-bilan"><b>' + (n ? n + ' rencontre' + (n > 1 ? 's' : '') : 'Aucune rencontre') + esc(ou) + '</b>'
-        + (dehors ? '<button type="button" data-f-ext>' + (f.ext ? 'Seulement celles jouées à ' + esc(f.club) : dehors > 1 ? 'Ajouter ses ' + dehors + ' rencontres à l\'extérieur' : 'Ajouter sa rencontre à l\'extérieur') + '</button>' : '')
         + (actif(f) ? '<button type="button" data-f-raz>Effacer les filtres</button>' : '') + '</div>';
     }
 
@@ -631,12 +647,14 @@
         s.onchange = function () {
           var k = s.getAttribute('data-f'); f[k] = s.value;
           if (k === 'ville' && f.club && f.ville && VILLES[f.club] !== f.ville) f.club = '';
-          if (!f.club || k === 'club') f.ext = false;
+          if (!f.club) f.sens = '';
           apres('[data-f="' + k + '"]');
         };
       });
-      var ext = bloc.querySelector('[data-f-ext]'), raz = bloc.querySelector('[data-f-raz]');
-      if (ext) ext.onclick = function () { f.ext = !f.ext; apres('[data-f-ext]'); };
+      var raz = bloc.querySelector('[data-f-raz]');
+      Array.prototype.forEach.call(bloc.querySelectorAll('[data-f-sens]'), function (b) {
+        b.onclick = function () { f.sens = b.getAttribute('data-f-sens'); apres('[data-f-sens].actif'); };
+      });
       if (raz) raz.onclick = function () { var v = nouveauFiltre(); for (var k in v) f[k] = v[k]; apres('[data-f="grade"]'); };
     }
 
