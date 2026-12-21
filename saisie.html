@@ -245,6 +245,7 @@
   .cv-reportee .cv-renc { color: var(--gris); }
   .cv-autre { display: block; font-size: 12px; font-weight: 700; color: var(--ambre); }
   .cvAutre { font-size: 12px; font-weight: 700; color: var(--ambre); }
+  td.equipe small.quand { display: block; font-size: 12px; font-weight: 400; color: var(--gris); margin-top: 2px; }
   .cv-ja.cv-sans::before { content: none; }
   @media screen and (max-width: 640px) {
     .cv tr:first-child { display: none; }
@@ -1073,21 +1074,36 @@
     google.script.run.deconnexionAdmin(j);
   }
 
+  // Samedi de la semaine (du lundi au dimanche) d'une date ISO.
+  function samediDe(iso) { var d = new Date(iso + 'T12:00:00Z'), j = d.getUTCDay(); return new Date(d.getTime() + (j === 0 ? -1 : 6 - j) * 864e5).toISOString().slice(0, 10); }
+  /** « 3e journée · semaine du 21 au 27 décembre » (ou seulement la semaine si aucune journée n'y est prévue). */
+  function libelleSemaine(w, d) {
+    var M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    var s = Date.parse(w + 'T12:00:00Z'), a = new Date(s - 5 * 864e5), b = new Date(s + 864e5);
+    var t = 'semaine du ' + (a.getUTCDate() === 1 ? '1er' : a.getUTCDate()) + (a.getUTCMonth() === b.getUTCMonth() ? '' : ' ' + M[a.getUTCMonth()]) + ' au ' + (b.getUTCDate() === 1 ? '1er' : b.getUTCDate()) + ' ' + M[b.getUTCMonth()];
+    var j = d.journees && d.journees[w];
+    return j ? Convo.titreJournee({ journee: j }) + ' · ' + t : t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
   function listeAdmin(we) {
     google.script.run.withSuccessHandler(function (s) {
       var d = JSON.parse(s); etat.admin = true;
       if (!we && d.weekends.length) {
-        // Week-end en cours ou prochain : celui dont le dimanche n'est pas encore passé.
-        var auj = new Date().toISOString().slice(0, 10);
-        we = d.weekends.filter(function (w) { return new Date(Date.parse(w + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) >= auj; })[0] || d.weekends[d.weekends.length - 1];
+        // Semaine en cours (du lundi au dimanche), sinon la prochaine.
+        var cette = samediDe(new Date().toISOString().slice(0, 10));
+        we = d.weekends.filter(function (w) { return w >= cette; })[0] || d.weekends[d.weekends.length - 1];
       }
-      var rs = d.rencontres.filter(function (r) { return we === 'finale' ? !r.we : r.we === we; });
+      etat.resWe = we;
+      // Rencontres de la journée de cette semaine, et celles jouées cette semaine (l'ancien serveur ne renvoie que les premières).
+      var rs = d.rencontres.filter(function (r) { return we === 'finale' ? !r.we : r.we === we || (!!r.we && !!r.date && samediDe(r.date) === we); });
       document.getElementById('score').innerHTML = '';
       document.getElementById('sousTitre').textContent = 'Championnats du Maroc par équipes';
-      app.innerHTML = ongletsAdmin('resultats') + '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option' + (w === we ? ' selected' : '') + '>' + w + '</option>'; }).join('')
+      app.innerHTML = ongletsAdmin('resultats') + '<div class="barre"><select id="w">' + d.weekends.map(function (w) { return '<option value="' + w + '"' + (w === we ? ' selected' : '') + '>' + esc(libelleSemaine(w, d)) + '</option>'; }).join('')
         + (d.finale ? '<option value="finale"' + (we === 'finale' ? ' selected' : '') + '>Phase finale (date à fixer)</option>' : '') + '</select></div>'
         + '<div class="carte"><table>' + rs.map(function (r) {
-          return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB) + '</td><td>'
+          return '<tr data-id="' + esc(r.id) + '" style="cursor:pointer"><td class="equipe">' + esc(r.tableau) + ' ' + esc(r.poule) + '</td><td class="equipe">' + esc(r.equipeA) + ' / ' + esc(r.equipeB)
+            + (r.date ? '<small class="quand">' + esc(Convo.jourLong(r.date)) + (r.heure ? ' à ' + esc(r.heure) : '') + '</small>' : '')
+            + (we !== 'finale' && r.we && r.we !== we ? ' <span class="cvAutre">' + esc(Convo.mentionJournee(r)) + '</span>' : '') + '</td><td>'
             + (r.forfait ? 'W.O.' : r.statut === 'programmee' || r.statut === 'reportee' || (r.statut === 'arretee' && !(r.pointsA + r.pointsB)) ? '' : pts(r.pointsA) + '-' + pts(r.pointsB)) + '</td><td><span class="badge ' + r.statut + '">' + { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', reportee: 'Reportée', arretee: 'Arrêtée' }[r.statut] + '</span></td></tr>';
         }).join('') + '</table></div>';
       brancherOnglets('resultats');
@@ -1858,7 +1874,7 @@
       };
     });
     var ret = document.getElementById('retour');
-    if (ret) ret.onclick = function () { var t = texteBrouillons(); if (!t || confirm(t + 'Quitter cette rencontre quand même ?')) listeAdmin(etat.vue.rencontre.we); };
+    if (ret) ret.onclick = function () { var t = texteBrouillons(); if (!t || confirm(t + 'Quitter cette rencontre quand même ?')) listeAdmin(etat.resWe || etat.vue.rencontre.we); };
   }
 
   function rendre() {
