@@ -245,6 +245,21 @@
   .cv-reportee .cv-renc { color: var(--gris); }
   .cv-autre { display: block; font-size: 12px; font-weight: 700; color: var(--ambre); }
   .cvAutre { font-size: 12px; font-weight: 700; color: var(--ambre); }
+  /* Programme de la semaine par club (administration) */
+  .pgChoix { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pgChoix select { flex: 1 1 160px; min-width: 0; }
+  .pgChoix #pgS { flex: 2 1 300px; }
+  .pg-club { background: #fff; border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
+  .pg-club h3 { margin: 0; font-size: 18px; color: var(--vert-fonce); }
+  .pg-club h3 span { font-size: 14px; font-weight: 600; color: var(--gris); }
+  .pg-club h4 { margin: 10px 0 2px; font-size: 14px; color: var(--rouge); }
+  .pg { width: 100%; border-collapse: collapse; }
+  .pg td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--ligne); font-size: 14px; vertical-align: top; }
+  .pg tr:last-child td { border-bottom: 0; }
+  .pg .pg-h { width: 58px; color: var(--gris); }
+  .pg .pg-g { width: 40%; }
+  .pg .pg-r { font-weight: 700; }
+  .pg .pg-r small { display: block; font-weight: 400; color: var(--gris); }
   td.equipe small.quand { display: block; font-size: 12px; font-weight: 400; color: var(--gris); margin-top: 2px; }
   .cv-ja.cv-sans::before { content: none; }
   @media screen and (max-width: 640px) {
@@ -301,6 +316,11 @@
     #impression .cv-renc { width: 29%; }
     #impression .cv-lieu { width: 12%; }
     #impression .cv-ja { white-space: nowrap; }
+    #impression .pg-club { break-inside: avoid; page-break-inside: avoid; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+    #impression .pg-club h3 { font-size: 13pt; } #impression .pg-club h3 span { font-size: 10pt; }
+    #impression .pg-club h4 { font-size: 10pt; margin: 5px 0 1px; }
+    #impression .pg td { font-size: 10pt; padding: 2.5px 6px 2.5px 0; }
+    #impression .pg .pg-h { width: 16%; } #impression .pg .pg-g { width: 34%; }
     #impression .ds th { font-size: 7.5pt; padding: 3px 6px; }
     #impression .ds td { font-size: 9pt; padding: 3.5px 6px; }
     #impression .ds tr { break-inside: avoid; }

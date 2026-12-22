@@ -245,6 +245,21 @@
   .cv-reportee .cv-renc { color: var(--gris); }
   .cv-autre { display: block; font-size: 12px; font-weight: 700; color: var(--ambre); }
   .cvAutre { font-size: 12px; font-weight: 700; color: var(--ambre); }
+  /* Programme de la semaine par club (administration) */
+  .pgChoix { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pgChoix select { flex: 1 1 160px; min-width: 0; }
+  .pgChoix #pgS { flex: 2 1 300px; }
+  .pg-club { background: #fff; border: 1px solid var(--ligne); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
+  .pg-club h3 { margin: 0; font-size: 18px; color: var(--vert-fonce); }
+  .pg-club h3 span { font-size: 14px; font-weight: 600; color: var(--gris); }
+  .pg-club h4 { margin: 10px 0 2px; font-size: 14px; color: var(--rouge); }
+  .pg { width: 100%; border-collapse: collapse; }
+  .pg td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--ligne); font-size: 14px; vertical-align: top; }
+  .pg tr:last-child td { border-bottom: 0; }
+  .pg .pg-h { width: 58px; color: var(--gris); }
+  .pg .pg-g { width: 40%; }
+  .pg .pg-r { font-weight: 700; }
+  .pg .pg-r small { display: block; font-weight: 400; color: var(--gris); }
   td.equipe small.quand { display: block; font-size: 12px; font-weight: 400; color: var(--gris); margin-top: 2px; }
   .cv-ja.cv-sans::before { content: none; }
   @media screen and (max-width: 640px) {
@@ -301,6 +316,11 @@
     #impression .cv-renc { width: 29%; }
     #impression .cv-lieu { width: 12%; }
     #impression .cv-ja { white-space: nowrap; }
+    #impression .pg-club { break-inside: avoid; page-break-inside: avoid; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+    #impression .pg-club h3 { font-size: 13pt; } #impression .pg-club h3 span { font-size: 10pt; }
+    #impression .pg-club h4 { font-size: 10pt; margin: 5px 0 1px; }
+    #impression .pg td { font-size: 10pt; padding: 2.5px 6px 2.5px 0; }
+    #impression .pg .pg-h { width: 16%; } #impression .pg .pg-g { width: 34%; }
     #impression .ds th { font-size: 7.5pt; padding: 3px 6px; }
     #impression .ds td { font-size: 9pt; padding: 3.5px 6px; }
     #impression .ds tr { break-inside: avoid; }
@@ -490,15 +510,18 @@
      */
     function weekendJoue(r) {
       if (r.phase === 'finale' || !r.we || !r.date || r.statut === 'reportee' || (r.statut === 'arretee' && !r.reprise)) return '';
-      var d = dt(r.date), jour = d.getUTCDay();
-      var samedi = new Date(d.getTime() + (jour === 0 ? -1 : 6 - jour) * 864e5).toISOString().slice(0, 10);
+      var samedi = samediDe(r.date);
       return samedi > r.we ? samedi : '';
     }
     /** « Semaine du 28 décembre 2026 au 3 janvier 2027 » : du lundi au dimanche autour du samedi donné. */
-    function semaine(samedi) {
+    function semaine(samedi) { return 'Semaine ' + joursSemaine(samedi); }
+    /** « du 21 au 27 décembre 2026 » */
+    function joursSemaine(samedi) {
       var s = dt(samedi).getTime();
-      return 'Semaine ' + periode([{ date: new Date(s - 5 * 864e5).toISOString().slice(0, 10) }, { date: new Date(s + 864e5).toISOString().slice(0, 10) }]);
+      return periode([{ date: new Date(s - 5 * 864e5).toISOString().slice(0, 10) }, { date: new Date(s + 864e5).toISOString().slice(0, 10) }]);
     }
+    /** Samedi de la semaine (du lundi au dimanche) d'une date. */
+    function samediDe(iso) { var d = dt(iso), j = d.getUTCDay(); return new Date(d.getTime() + (j === 0 ? -1 : 6 - j) * 864e5).toISOString().slice(0, 10); }
     // Nom de la journée de chaque week-end { samedi: '3e journée' } : utile tant qu'aucune de ses rencontres n'est programmée.
     var nomsWeekends = {};
     function nommerWeekends(noms) { nomsWeekends = noms; }
@@ -681,6 +704,38 @@
 
     function imprimer(js, titre, filtre) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(js)); }
 
+    // ---- Programme de la semaine par club (administration) --------------------
+    /** Se joue à une date et dans un club connus : ni reportée, ni arrêtée sans nouvelle date, ni forfait. */
+    function auProgramme(r) { return !!r.date && !!r.lieu && !r.forfait && r.statut !== 'reportee' && !(r.statut === 'arretee' && !r.reprise); }
+    /** Semaines (leur samedi) où au moins une rencontre est au programme. */
+    function semainesProgramme(rs) {
+      var l = [];
+      rs.filter(auProgramme).forEach(function (r) { var s = samediDe(r.date); if (l.indexOf(s) < 0) l.push(s); });
+      return l.sort();
+    }
+    /** Clubs qui reçoivent cette semaine-là : [{ club, jours: [{ date, rencontres }] }], par ordre alphabétique, puis par jour et par heure. */
+    function programmeClubs(rs, samedi) {
+      var clubs = {};
+      rs.filter(function (r) { return auProgramme(r) && samediDe(r.date) === samedi; }).forEach(function (r) {
+        var c = clubs[r.lieu] = clubs[r.lieu] || {}; (c[r.date] = c[r.date] || []).push(r);
+      });
+      return Object.keys(clubs).sort(function (a, b) { return a.localeCompare(b, 'fr'); }).map(function (club) {
+        return { club: club, jours: Object.keys(clubs[club]).sort().map(function (date) {
+          return { date: date, rencontres: clubs[club][date].sort(function (a, b) { return (a.heure || '99').localeCompare(b.heure || '99') || a.nomTableau.localeCompare(b.nomTableau, 'fr'); }) };
+        }) };
+      });
+    }
+    function htmlProgramme(clubs, samedi) {
+      return clubs.map(function (c) {
+        return '<section class="pg-club"><h3>' + esc(c.club) + ' <span>' + esc(joursSemaine(samedi)) + '</span></h3>' + c.jours.map(function (j) {
+          return '<h4>' + esc(jourLong(j.date)) + '</h4><table class="pg">' + j.rencontres.map(function (r) {
+            return '<tr><td class="pg-h">' + esc(r.heure || 'Heure à confirmer') + '</td><td class="pg-g">' + esc(r.nomTableau) + '</td><td class="pg-r">' + esc(r.equipeA) + ' - ' + esc(r.equipeB)
+              + (r.arret === 'doubles' ? '<small>doubles seulement</small>' : '') + '</td></tr>';
+          }).join('') + '</table>';
+        }).join('') + '</section>';
+      }).join('');
+    }
+
     /** Fenêtre d'impression (« Enregistrer en PDF ») avec l'en-tête FRMT. La page doit contenir #impression. */
     function imprimerHtml(titre, sous, corps) {
       var n = new Date();
@@ -692,7 +747,7 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, nommerWeekends: nommerWeekends, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { page: page, imprimerHtml: imprimerHtml, samediDe: samediDe, joursSemaine: joursSemaine, semainesProgramme: semainesProgramme, programmeClubs: programmeClubs, htmlProgramme: htmlProgramme, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, nommerWeekends: nommerWeekends, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
   })();
 </script>
 
@@ -1074,8 +1129,7 @@
     google.script.run.deconnexionAdmin(j);
   }
 
-  // Samedi de la semaine (du lundi au dimanche) d'une date ISO.
-  function samediDe(iso) { var d = new Date(iso + 'T12:00:00Z'), j = d.getUTCDay(); return new Date(d.getTime() + (j === 0 ? -1 : 6 - j) * 864e5).toISOString().slice(0, 10); }
+  var samediDe = Convo.samediDe;
   /** « 3e journée · semaine du 21 au 27 décembre » (ou seulement la semaine si aucune journée n'y est prévue). */
   function libelleSemaine(w, d) {
     var M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -1192,7 +1246,7 @@
       + '<div class="carte cvEtat ' + (d.publiees ? 'ouvert' : '') + '"><b>' + (d.publiees ? 'Publication automatique active' : 'Pas encore publié') + '</b>'
       + '<p class="discret">' + (d.publiees ? 'Une convocation apparaît sur le live dès que la date, l\'heure et le lieu sont enregistrés. Sans juge-arbitre, le live affiche « TBC ». Une rencontre reportée (liste Statut) s\'affiche « Reportée », avec son motif. Une rencontre arrêtée attend ici sa nouvelle date.'
         : 'Vous seul voyez ces convocations. Regardez l\'aperçu, puis publiez.') + ' ' + pretes + ' convocation' + (pretes > 1 ? 's prêtes.' : ' prête.') + '</p>'
-      + '<div class="actions"><button type="button" class="btn secondaire" id="cvApercu">Aperçu</button>'
+      + '<div class="actions"><button type="button" class="btn secondaire" id="cvApercu">Aperçu</button><button type="button" class="btn secondaire" id="cvClubs">Programme par club</button>'
       + (d.publiees ? '<button type="button" class="btn danger" id="cvPublier">Suspendre la publication</button>' : '<button type="button" class="btn" id="cvPublier"' + (pretes ? '' : ' disabled') + '>Publier sur le live</button>') + '</div></div>'
       + (journees.length ? '<div class="barre"><select id="cvJ">' + journees.map(function (c) {
         return '<option value="' + esc(c) + '"' + (c === etat.convJ ? ' selected' : '') + '>' + esc(compte[c].titre) + ' — ' + compte[c].n + ' rencontre' + (compte[c].n > 1 ? 's' : '') + ' à jouer</option>';
@@ -1209,6 +1263,7 @@
     var j = document.getElementById('cvJ'); if (j) j.onchange = function () { etat.convJ = j.value; if (etat.prop) etat.prop.info = ''; ecranConvocations(); };
     var fl = document.getElementById('cvFiltres'); if (fl) Convo.brancherFiltres(fl, etat.filtre, function () { var y = window.pageYOffset; ecranConvocations(); window.scrollTo(0, y); });
     document.getElementById('cvApercu').onclick = apercuConvocations;
+    document.getElementById('cvClubs').onclick = function () { programmeClubs(); window.scrollTo(0, 0); };
     document.getElementById('cvPublier').onclick = function () { publier(!d.publiees, pretes); };
     document.getElementById('cvEnregistrer').onclick = enregistrerConvocations;
     var pr = document.getElementById('cvProposer'), rt = document.getElementById('cvRetirer');
@@ -1702,6 +1757,41 @@
     boutons(true);
     google.script.run.withSuccessHandler(function (s) { recevoirConvocations(s); ecranConvocations(); window.scrollTo(0, 0); })
       .withFailureHandler(function (e) { boutons(false); barre(e.message, 'rate'); }).publierConvocations(etat.code, ouvrir);
+  }
+
+  // Rencontres de la saison pour le programme par club : celles à jouer, et celles déjà jouées (onglet Désignations).
+  function rencontresProgramme() {
+    var noms = {}; etat.conv.rencontres.forEach(function (r) { noms[r.tableau] = r.nomTableau; });
+    function nom(id) { var x = /^G(\d)([DM])$/.exec(id); return noms[id] || (x ? 'Grade ' + x[1] + (x[2] === 'D' ? ' Dames' : ' Messieurs') : id); }
+    return etat.conv.rencontres.concat(((etat.conv.designations || {}).jouees || []).map(function (r) { var c = { nomTableau: nom(r.tableau) }; for (var k in r) c[k] = r[k]; return c; }));
+  }
+
+  /** Programme de la semaine à imprimer : les rencontres jouées dans chaque club, jour par jour. */
+  function programmeClubs() {
+    if (nbModifs()) { barre('Enregistrez d\'abord vos modifications.', 'rate'); return; }
+    var rs = rencontresProgramme(), semaines = Convo.semainesProgramme(rs), cette = samediDe(new Date().toISOString().slice(0, 10));
+    if (semaines.indexOf(etat.pgS) < 0) etat.pgS = semaines.filter(function (s) { return s >= cette; })[0] || semaines[semaines.length - 1] || '';
+    var s = etat.pgS, tous = s ? Convo.programmeClubs(rs, s) : [];
+    if (!tous.some(function (c) { return c.club === etat.pgC; })) etat.pgC = '';
+    var clubs = tous.filter(function (c) { return !etat.pgC || c.club === etat.pgC; });
+    // Rencontres de cette journée qui ne peuvent pas encore figurer au programme.
+    var absentes = etat.conv.rencontres.filter(function (r) { return r.we === s && r.statut === 'programmee' && !(r.date && r.lieu); }).length;
+    app.innerHTML = '<div class="actions"><button type="button" class="btn secondaire" id="cvRetour">← Retour à la saisie</button></div>'
+      + '<div class="titreChamp"><h2>Programme par club</h2></div>'
+      + (s ? '<div class="barre pgChoix"><select id="pgS" aria-label="Semaine">' + semaines.map(function (x) { return '<option value="' + x + '"' + (x === s ? ' selected' : '') + '>Semaine ' + esc(Convo.joursSemaine(x)) + '</option>'; }).join('') + '</select>'
+        + '<select id="pgC" aria-label="Club"><option value="">Tous les clubs</option>' + tous.map(function (c) { return '<option' + (c.club === etat.pgC ? ' selected' : '') + '>' + esc(c.club) + '</option>'; }).join('') + '</select>'
+        + '<button type="button" class="btn" id="pgImprimer">🖨 Imprimer (PDF)</button></div>'
+        + (absentes ? '<p class="erreur">' + (absentes > 1 ? absentes + ' rencontres de cette journée n\'ont' : '1 rencontre de cette journée n\'a') + ' pas encore de date ou de lieu enregistré : absente' + (absentes > 1 ? 's' : '') + ' du programme.</p>' : '')
+        + Convo.htmlProgramme(clubs, s) : '<p class="vide">Aucune rencontre programmée pour le moment.</p>');
+    document.getElementById('cvRetour').onclick = function () { ecranConvocations(); window.scrollTo(0, 0); };
+    if (!s) return;
+    document.getElementById('pgS').onchange = function (e) { etat.pgS = e.target.value; programmeClubs(); };
+    document.getElementById('pgC').onchange = function (e) { etat.pgC = e.target.value; programmeClubs(); };
+    document.getElementById('pgImprimer').onclick = function () {
+      var ids = {}; etat.conv.rencontres.forEach(function (r) { ids[r.championnat] = true; });
+      var champ = CHAMPIONNATS.filter(function (c) { return ids[c.id]; });
+      Convo.imprimerHtml(champ.length === 1 ? champ[0].titre : 'Championnats du Maroc par équipes', 'Programme par club · ' + Convo.joursSemaine(s), Convo.htmlProgramme(clubs, s));
+    };
   }
 
   // La page que verra le public, avec les seules convocations complètes et enregistrées.
