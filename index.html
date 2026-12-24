@@ -100,6 +100,40 @@
   .poule > header { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 14px; background: linear-gradient(90deg, var(--vert-clair), #fff); border-bottom: 1px solid var(--ligne); }
   .poule > header h4 { margin: 0; font-size: 15px; color: var(--vert-fonce); font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
   .poule .corps { padding: 10px 12px 12px; }
+  .aide { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; font-size: 13px; color: var(--gris); }
+  .aide button { flex: none; border: 0; background: none; padding: 8px 0; font: inherit; font-weight: 650; color: var(--vert); text-decoration: underline; cursor: pointer; }
+  .poule-tete { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--ligne); background: linear-gradient(90deg, var(--vert-clair), #fff); cursor: pointer; text-align: left; color: var(--texte); }
+  .poule-tete:hover .pt-nom { text-decoration: underline; }
+  .poule-tete:focus-visible, .aide button:focus-visible, .res > summary:focus-visible { outline: 2px solid var(--vert-vif); outline-offset: -2px; }
+  .pt-nom { font-size: 16px; font-weight: 750; color: var(--vert-fonce); }
+  .pt-resume { margin-left: auto; font-size: 13px; color: var(--gris); }
+  .pt-fleche { flex: none; width: 9px; height: 9px; margin: -4px 3px 0 2px; border: solid var(--vert); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+  .poule.ouverte .pt-fleche { transform: rotate(225deg); margin-top: 4px; }
+  .enCours { color: var(--rouge); } .alerte { color: var(--ambre); }
+  .poule-res h5 { margin: 16px 0 4px; padding: 5px 10px; font-size: 13px; font-weight: 700; color: var(--vert-fonce); background: var(--fond); border-radius: 8px; }
+  .res { border-bottom: 1px solid var(--ligne); padding: 9px 0; }
+  .res > summary { display: block; margin: 0; font-size: inherit; font-weight: inherit; color: inherit; }
+  .res > summary::before, .res[open] > summary::before { content: none; }
+  .res-l { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 9px; font-size: 15px; }
+  .res-a { text-align: right; } .res-a, .res-b { overflow-wrap: anywhere; line-height: 1.25; }
+  .res .gagne { font-weight: 750; } .res .perd { color: var(--gris); }
+  .res-s { min-width: 82px; text-align: center; padding: 4px 8px; border-radius: 8px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; background: var(--vert-clair); color: var(--vert-fonce); }
+  .res-s.attente { background: #eef1ef; color: var(--gris); font-weight: 650; font-size: 14px; }
+  .res-s.en_cours { background: var(--rouge-clair); color: var(--rouge); }
+  .res-s.arretee { background: #fff3e0; color: var(--ambre); }
+  .res-i { margin-top: 4px; text-align: center; font-size: 12px; color: var(--gris); }
+  .res .arret { text-align: center; }
+  .res-plus { display: block; margin-top: 4px; text-align: center; font-size: 13px; font-weight: 650; color: var(--vert); }
+  .res-plus::after { content: " ▾"; } .res[open] .res-plus::after { content: " ▴"; }
+  .res-m { margin-top: 6px; background: var(--fond); border-radius: 10px; padding: 2px 9px; }
+  .res-mt { display: grid; grid-template-columns: 22px minmax(0, 1fr) 78px minmax(0, 1fr); align-items: center; gap: 8px; padding: 7px 0; font-size: 13px; line-height: 1.3; }
+  .res-mt + .res-mt { border-top: 1px solid var(--ligne); }
+  .res-mt i { font-style: normal; font-weight: 650; color: var(--gris); font-size: 12px; }
+  .res-mt em { display: block; font-style: normal; } .res-mt em + em { margin-top: 7px; }
+  .res-mt span { overflow-wrap: anywhere; } .res-mt span:nth-of-type(1) { text-align: right; }
+  .res-mt b { font-variant-numeric: tabular-nums; text-align: center; }
+  .exempt { margin: 6px 0 0; font-size: 13px; color: var(--gris); text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .pt-fleche { transition: none; } }
   .sousTitre { font-size: 11px; color: var(--gris); text-transform: uppercase; letter-spacing: .08em; font-weight: 650; margin: 8px 2px 6px; }
 
   /* Rencontre */
@@ -709,7 +743,7 @@
     setInterval(signaler, 1500);
   })();
   var FORMATS = { '3S2D': '3 simples · 2 doubles', '2S1D': '2 simples · 1 double' };
-  var etat = { meta: null, champ: null, tableau: null, we: null, donnees: null, vue: 'resultats', filtre: Convo.nouveauFiltre(), convoVue: '' };
+  var etat = { meta: null, champ: null, tableau: null, we: null, donnees: null, vue: 'resultats', ouvertes: {}, toutOuvrir: null, details: {}, empreinte: '', filtre: Convo.nouveauFiltre(), convoVue: '' };
   var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 
@@ -726,7 +760,7 @@
 
   google.script.run.withSuccessHandler(function (s) {
     etat.meta = JSON.parse(s);
-    etat.we = etat.meta.weDefaut;
+    etat.we = ''; // toutes les journées : les résultats déjà joués restent visibles
     var noms = {}; etat.meta.weekends.forEach(function (w, i) { noms[w] = Convo.titreJournee({ journee: i + 1 }); }); Convo.nommerWeekends(noms);
     var w0 = etat.meta.weekends[0];
     if (w0) { var an = Number(w0.slice(0, 4)), m = Number(w0.slice(5, 7)); var deb = m >= 8 ? an : an - 1; document.getElementById('saison').textContent = 'Saison ' + deb + '-' + (deb + 1) + ' · Résultats en direct'; }
@@ -736,6 +770,7 @@
     // Lien direct vers le récap imprimable : ?imprimer=tous (ou =un) et, au choix, &j=2026-12-12 pour la journée.
     var qi = new URLSearchParams(location.search);
     if (qi.has('j') && (qi.get('j') === '' || etat.meta.weekends.indexOf(qi.get('j')) >= 0)) etat.we = qi.get('j');
+    if (etat.we) etat.toutOuvrir = true;
     // Lien direct vers les convocations : ?vue=convocations (sans effet tant qu'elles ne sont pas publiées).
     if (etat.meta.convocations) {
       document.getElementById('vues').hidden = false;
@@ -764,9 +799,9 @@
         return '<button data-t="' + esc(t.id) + '" class="' + (t.id === etat.tableau ? 'actif' : '') + '">' + esc(court(t)) + '</button>';
       }).join('') + '</div></div>';
     }).join('');
-    document.getElementById('we').innerHTML = etat.meta.weekends.map(function (w, i) {
+    document.getElementById('we').innerHTML = '<button data-w="" class="' + (!etat.we ? 'actif' : '') + '">Toutes</button>' + etat.meta.weekends.map(function (w, i) {
       return '<button data-w="' + w + '" class="' + (w === etat.we ? 'actif' : '') + '">J' + (i + 1) + ' · ' + libelleWE(w) + '</button>';
-    }).join('') + '<button data-w="" class="' + (!etat.we ? 'actif' : '') + '">Toutes</button>';
+    }).join('');
   }
 
   document.getElementById('vues').addEventListener('click', function (e) {
@@ -784,7 +819,7 @@
   });
   document.getElementById('we').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    etat.we = b.getAttribute('data-w'); rendreFiltres(); rendre();
+    etat.we = b.getAttribute('data-w'); etat.ouvertes = {}; etat.toutOuvrir = etat.we ? true : null; rendreFiltres(); rendre();
   });
 
   // Convocations publiées des rencontres à jouer, tous tableaux du championnat confondus.
@@ -812,6 +847,10 @@
     google.script.run.withSuccessHandler(function (s) {
       if (demande !== etat.tableau || etat.vue !== 'resultats') return;
       etat.donnees = JSON.parse(s);
+      // Rien de nouveau : on ne change que l'heure, pour ne pas gêner la lecture.
+      var maj = document.getElementById('resMaj'), empreinte = JSON.stringify(Object.assign({}, etat.donnees, { maj: '' }));
+      if (silencieux && maj && empreinte === etat.empreinte) { maj.textContent = 'Mis à jour à ' + etat.donnees.maj; return; }
+      etat.empreinte = empreinte;
       rendre();
     }).withFailureHandler(function (e) { if (!silencieux) erreur(e); }).donneesLive(demande);
   }
@@ -824,35 +863,34 @@
       ? 'Simples terminés, ' + (n > 1 ? 'doubles' : 'double') + ' à jouer : ' : 'Simples non terminés, toute la rencontre est rejouée : ') + quand;
   }
 
-  function carteRencontre(r) {
-    var R = r.resultat, arret = r.statut === 'arretee', aJoue = r.arret === 'doubles' || r.statut === 'en_cours' || r.statut === 'terminee' || r.forfait;
-    var gA = R.vainqueur === 'A', gB = R.vainqueur === 'B';
-    var statut = r.forfait ? 'Forfait ' + (r.forfait === 'A' ? r.equipeA : r.equipeB)
-      : (r.statut === 'reportee' ? Convo.libelleReport(r) : { programmee: 'À venir', en_cours: 'En cours', terminee: 'Terminée', arretee: 'Arrêtée' }[r.statut]);
-    // Reprise fixée : en haut, le jour de l'arrêt ; la nouvelle date est dans le message d'arrêt.
-    var quand = r.reprise ? jour(r.arretLe) : [r.date ? jour(r.date) : '', heure(r.heure)].filter(String).join(' · ') || 'Date et heure à confirmer';
-    // Forfait : on affiche « W.O. » (le score compte toujours dans le classement).
-    var ptsA = !aJoue ? '' : r.forfait ? (r.forfait === 'B' ? 'W.O.' : '') : pts(R.pointsA);
-    var ptsB = !aJoue ? '' : r.forfait ? (r.forfait === 'A' ? 'W.O.' : '') : pts(R.pointsB);
-    var h = '<div class="renc ' + esc(r.statut) + '"><div class="renc-haut"><span class="quand">' + esc(quand) + (r.lieu && !r.reprise ? ' · ' + esc(r.lieu) : '') + '</span>'
-      + '<span class="badge ' + (r.forfait ? 'forfait' : esc(r.statut)) + '">' + esc(statut) + '</span></div>'
-      + '<div class="eq ' + (gA ? 'gagne' : gB ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeA) + '</span><span class="pts">' + ptsA + '</span></div>'
-      + '<div class="eq ' + (gB ? 'gagne' : gA ? 'perd' : '') + '"><span class="nom">' + esc(r.equipeB) + '</span><span class="pts">' + ptsB + '</span></div>';
-    if (arret) h += '<div class="arret">' + esc(texteArret(r)) + '</div>';
-    var bas = [];
-    if (R.acquisPar && r.statut === 'en_cours') bas.push('Acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB));
-    if (r.ja || r.convoquee) bas.push('JA ' + esc(Convo.ja(r)));
-    if (bas.length) h += '<div class="renc-bas">' + bas.join(' · ') + '</div>';
-    var joues = r.matchs.filter(function (m) { return m.vainqueur || m.particularite; });
-    if (joues.length) {
-      h += '<details' + (r.statut === 'en_cours' || arret ? ' open' : '') + '><summary>Détail des matchs</summary><table class="matchs">'
-        + r.matchs.map(function (m) {
-          var sc = m.particularite === 'W.O.' ? 'W.O.' : m.particularite === 'Non joué' ? 'non joué' : esc(m.score) + (m.particularite === 'Abandon' ? ' ab.' : '');
-          return '<tr><td class="code">' + esc(m.code) + '</td><td class="j ' + (m.vainqueur === 'A' ? 'gagne' : '') + '">' + esc(m.joueursA || r.equipeA) + '</td>'
-            + '<td class="j ' + (m.vainqueur === 'B' ? 'gagne' : '') + '">' + esc(m.joueursB || r.equipeB) + '</td><td>' + (m.vainqueur || m.particularite ? sc : '…') + '</td></tr>';
-        }).join('') + '</table></details>';
-    }
-    return h + '</div>';
+  /** Une rencontre sur une ligne : équipe A, score, équipe B. Un clic ouvre le détail des matchs. */
+  function ligneResultat(r) {
+    var R = r.resultat, joue = r.arret === 'doubles' || r.statut === 'en_cours' || r.statut === 'terminee' || !!r.forfait;
+    var gA = joue && R.vainqueur === 'A', gB = joue && R.vainqueur === 'B';
+    var score = joue ? scoreRencontre(r) : r.statut === 'reportee' ? 'Reportée' : r.statut === 'arretee' ? 'Arrêtée' : heure(r.heure) || 'À venir';
+    var infos = [];
+    if (r.statut === 'en_cours') infos.push('<b class="enCours">En cours</b>');
+    if (r.forfait) infos.push('<b class="alerte">Forfait ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '</b>');
+    if (R.acquisPar && r.statut === 'en_cours') infos.push('Acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB));
+    if (r.statut === 'reportee') infos.push(esc(Convo.libelleReport(r)));
+    else infos.push(esc(r.reprise ? jour(r.arretLe) : r.date ? jour(r.date) : 'Date à confirmer'));
+    if (joue && r.statut === 'en_cours' && r.heure) infos.push(esc(heure(r.heure)));
+    if (r.lieu && !r.reprise && r.statut !== 'reportee') infos.push(esc(r.lieu));
+    if (r.ja || r.convoquee) infos.push('JA ' + esc(Convo.ja(r)));
+    var h = '<div class="res-l"><span class="res-a' + (gA ? ' gagne' : gB ? ' perd' : '') + '">' + esc(r.equipeA) + '</span>'
+      + '<span class="res-s ' + (joue ? esc(r.statut) : 'attente') + '">' + esc(score) + '</span>'
+      + '<span class="res-b' + (gB ? ' gagne' : gA ? ' perd' : '') + '">' + esc(r.equipeB) + '</span></div>'
+      + '<div class="res-i">' + infos.join(' · ') + '</div>'
+      + (r.statut === 'arretee' ? '<div class="arret">' + esc(texteArret(r)) + '</div>' : '');
+    var joues = r.forfait ? [] : r.matchs.filter(function (m) { return m.vainqueur || m.particularite; });
+    if (!joues.length) return '<div class="res">' + h + '</div>';
+    var ouvert = etat.details[r.id] === undefined ? r.statut === 'en_cours' : etat.details[r.id];
+    return '<details class="res" data-d="' + esc(r.id) + '"' + (ouvert ? ' open' : '') + '><summary>' + h + '<span class="res-plus">Détail des matchs</span></summary>'
+      + '<div class="res-m">' + r.matchs.map(function (m) {
+        var sc = m.particularite === 'W.O.' ? 'W.O.' : m.particularite === 'Non joué' ? 'non joué' : esc(m.score) + (m.particularite === 'Abandon' ? ' ab.' : '');
+        function j(cote, nom) { return '<span class="' + (m.vainqueur === cote ? 'gagne' : m.vainqueur ? 'perd' : '') + '">' + esc(nom).split(' / ').map(function (x) { return '<em>' + x + '</em>'; }).join('') + '</span>'; }
+        return '<div class="res-mt"><i>' + esc(m.code) + '</i>' + j('A', m.joueursA || r.equipeA) + '<b>' + (m.vainqueur || m.particularite ? sc : '…') + '</b>' + j('B', m.joueursB || r.equipeB) + '</div>';
+      }).join('') + '</div></details>';
   }
 
   // Phase finale : tableau à élimination directe, comme dans le tirage au sort.
@@ -897,31 +935,67 @@
 
   // Joueurs de chaque équipe (onglet Joueurs du Sheet) : un joueur ajouté au Sheet apparaît ici.
   function compositions(equipes, joueurs) {
-    return '<details class="compo"><summary>Composition des équipes</summary>' + equipes.map(function (e) {
+    return '<details class="compo" data-d="compo-' + esc(equipes.join('|')) + '"' + (etat.details['compo-' + equipes.join('|')] ? ' open' : '') + '><summary>Composition des équipes</summary>' + equipes.map(function (e) {
       var liste = (joueurs[e] || []).map(function (j) { return esc(j.nom) + ' <span class="discret">(' + (j.clt === '3000' ? 'NC' : esc(j.clt)) + ')</span>'; });
       return '<div class="equipeCompo"><b>' + esc(e) + '</b><br>' + (liste.join(' · ') || '<span class="discret">—</span>') + '</div>';
     }).join('') + '</details>';
   }
 
+  /** Poule ouverte ? Le choix du visiteur d'abord ; sinon ouverte si une rencontre est en cours. */
+  function pouleOuverte(d, p) {
+    var choix = etat.ouvertes[d.tableau.id + p.id];
+    if (choix !== undefined) return choix;
+    if (etat.toutOuvrir !== null) return etat.toutOuvrir;
+    return d.rencontres.some(function (r) { return r.phase === 'poule' && r.poule === p.id && r.statut === 'en_cours'; });
+  }
+
+  document.getElementById('contenu').addEventListener('click', function (e) {
+    if (etat.vue !== 'resultats' || !etat.donnees) return;
+    var tout = e.target.closest('#toutOuvrir'), b = e.target.closest('.poule-tete');
+    if (tout) { etat.ouvertes = {}; etat.toutOuvrir = !!tout.getAttribute('data-o'); rendre(); document.getElementById('toutOuvrir').focus(); return; }
+    if (!b) return;
+    var o = b.getAttribute('aria-expanded') !== 'true';
+    etat.ouvertes[etat.donnees.tableau.id + b.getAttribute('data-poule')] = o;
+    b.setAttribute('aria-expanded', o); b.parentNode.classList.toggle('ouverte', o);
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !o;
+    var toutes = etat.donnees.tableau.poules.every(function (p) { return pouleOuverte(etat.donnees, p); }), t = document.getElementById('toutOuvrir');
+    t.textContent = toutes ? 'Tout fermer' : 'Tout ouvrir'; t.setAttribute('data-o', toutes ? '' : '1');
+  });
+  // Détails ouverts par le visiteur : ils le restent quand la page se met à jour.
+  document.getElementById('contenu').addEventListener('toggle', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-d');
+    if (id && e.target.isConnected) etat.details[id] = e.target.open;
+  }, true);
+
   function rendre() {
     var d = etat.donnees; if (!d) return;
     var qualifies = d.qualif.qualifies;
     var html = '<div class="etatMaj"><h3>' + esc(d.tableau.nom) + (FORMATS[d.tableau.format] ? '<span class="format">' + FORMATS[d.tableau.format] + '</span>' : '') + '</h3>'
-      + '<span class="direct">Mis à jour à ' + esc(d.maj) + '</span></div>';
+      + '<span class="direct" id="resMaj">Mis à jour à ' + esc(d.maj) + '</span></div>';
     var aQualif = false;
-    html += '<div class="poules">' + d.tableau.poules.map(function (p) {
-      var rs = d.rencontres.filter(function (r) { return r.phase === 'poule' && r.poule === p.id && (!etat.we || r.we === etat.we); });
-      var presents = {}; rs.forEach(function (r) { presents[r.equipeA] = presents[r.equipeB] = true; });
-      var exempt = etat.we ? p.equipes.filter(function (e) { return !presents[e]; }) : [];
-      var lignes = d.classements[p.id] || [];
+    var etats = d.tableau.poules.map(function (p) { return pouleOuverte(d, p); });
+    var toutes = etats.every(Boolean);
+    html += '<div class="aide"><span>Touchez une poule pour voir ses résultats.</span><button type="button" id="toutOuvrir" data-o="' + (toutes ? '' : '1') + '">' + (toutes ? 'Tout fermer' : 'Tout ouvrir') + '</button></div>';
+    html += '<div class="poules">' + d.tableau.poules.map(function (p, i) {
+      var toutesR = d.rencontres.filter(function (r) { return r.phase === 'poule' && r.poule === p.id; });
+      var rs = toutesR.filter(function (r) { return !etat.we || r.we === etat.we; });
+      var finies = rs.filter(function (r) { return r.statut === 'terminee' || r.forfait; }).length, enCours = rs.filter(function (r) { return r.statut === 'en_cours'; }).length;
+      var lignes = d.classements[p.id] || [], ouvert = etats[i];
       if (lignes.some(function (L) { return L.RJ > 0; })) aQualif = true;
-      return '<section class="poule"><header><h4>Poule ' + esc(p.id) + '</h4><span class="discret">' + p.equipes.length + ' équipes</span></header><div class="corps">'
-        + '<div class="sousTitre">Rencontres</div>'
-        + (rs.length ? rs.map(carteRencontre).join('') : '<p class="vide">Pas de rencontre ce week-end.</p>')
-        + (exempt.length && rs.length ? '<p class="discret">Exempt : ' + esc(exempt.join(', ')) + '</p>' : '')
-        + '<div class="sousTitre">Classement</div>'
+      var journees = []; rs.forEach(function (r) { if (journees.indexOf(r.we) < 0) journees.push(r.we); }); journees.sort();
+      var resume = !rs.length ? 'Pas de rencontre' : enCours ? '<b class="enCours">' + enCours + ' en cours</b>' : finies === rs.length ? 'Toutes jouées (' + finies + ')' : finies + ' jouée' + (finies > 1 ? 's' : '') + ' sur ' + rs.length;
+      return '<section class="poule' + (ouvert ? ' ouverte' : '') + '"><button type="button" class="poule-tete" data-poule="' + esc(p.id) + '" aria-expanded="' + ouvert + '" aria-controls="poule-' + esc(p.id) + '">'
+        + '<span class="pt-nom">Poule ' + esc(p.id) + '</span><span class="pt-resume">' + resume + '</span><span class="pt-fleche" aria-hidden="true"></span></button><div class="corps">'
         + tableClassement(lignes, qualifies.filter(function (x) { return x.poule === p.id; }))
-        + compositions(p.equipes, d.joueurs || {}) + '</div></section>';
+        + '<div class="poule-res" id="poule-' + esc(p.id) + '"' + (ouvert ? '' : ' hidden') + '>'
+        + (journees.length ? journees.map(function (w) {
+          var js = rs.filter(function (r) { return r.we === w; }).sort(function (a, b) { return (a.date + a.heure < b.date + b.heure) ? -1 : 1; });
+          var presents = {}; js.forEach(function (r) { presents[r.equipeA] = presents[r.equipeB] = true; });
+          var exempt = p.equipes.filter(function (e) { return !presents[e]; });
+          return '<h5>' + esc(Convo.titreJournee({ journee: etat.meta.weekends.indexOf(w) + 1 })) + '</h5>' + js.map(ligneResultat).join('')
+            + (exempt.length ? '<p class="exempt">Exempt : ' + esc(exempt.join(', ')) + '</p>' : '');
+        }).join('') : '<p class="vide">Pas de rencontre cette journée.</p>')
+        + compositions(p.equipes, d.joueurs || {}) + '</div></div></section>';
     }).join('') + '</div>';
     if (aQualif) html += '<p class="legende"><span class="rond"></span>En vert : équipes qualifiées pour la phase finale à ce jour</p>';
     html += tableauFinal(d);
