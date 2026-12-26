@@ -1113,7 +1113,8 @@
   function boutons(occupe) { Array.prototype.forEach.call(document.querySelectorAll('button.btn'), function (b) { b.disabled = occupe; }); }
 
   // ---- Accès -------------------------------------------------------------
-  // Le code du lien est retiré de la barre d'adresse et gardé dans cet onglet seulement (rechargement possible).
+  // Le code du lien reste dans la barre d'adresse : la page marche encore si le JA la rouvre ou change de navigateur
+  // (« Ouvrir dans Chrome »). Il est aussi gardé dans cet onglet, pour les adresses qui l'ont déjà perdu.
   // L'administrateur reçoit un jeton de session, gardé de la même façon.
   function memoire(cle, valeur) {
     try {
@@ -1123,11 +1124,22 @@
   }
   if (etat.id) {
     if (etat.code) memoire('code_' + etat.id, etat.code); else etat.code = memoire('code_' + etat.id);
-    try { if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(etat.id)); } catch (e) { /* page Apps Script */ }
+    try { if (etat.code && !/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(etat.id) + '&code=' + encodeURIComponent(etat.code)); } catch (e) { /* page Apps Script */ }
   }
   if (etat.id && etat.code) ouvrir();
   else if (memoire('jetonAdmin')) { etat.code = memoire('jetonAdmin'); etat.id = ''; listeAdmin(''); }
+  else if (etat.id) lienIncomplet();
   else ecranAdmin();
+
+  // Lien d'un JA sans son code : on lui dit quoi faire, au lieu de lui montrer la connexion administrateur.
+  function lienIncomplet() {
+    document.getElementById('score').innerHTML = '';
+    app.innerHTML = '<div class="carte"><h2>Ce lien est incomplet</h2>'
+      + '<p>Rouvrez le lien depuis le message WhatsApp de la fédération : touchez-le directement, sans le copier ni le retaper.</p>'
+      + '<p>Si le problème continue, appelez la fédération.</p></div>'
+      + '<p class="vide"><button type="button" class="btn secondaire" id="versAdmin">Administration</button></p>';
+    document.getElementById('versAdmin').onclick = function () { etat.id = ''; ecranAdmin(); };
+  }
 
   function ecranAdmin() {
     etat.code = ''; etat.admin = false; memoire('jetonAdmin', '');
