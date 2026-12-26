@@ -443,7 +443,7 @@
     function carte(p) {
       var r = p.reponse, bloque = p.commence, sansNon = p.designe && r !== 'non';
       var etat = p.commence ? 'Ce week-end a commencé : la réponse ne peut plus être changée ici.'
-        : sansNon ? 'Vous avez une désignation ce week-end. En cas d\'empêchement, appelez la fédération.'
+        : sansNon ? 'Vous avez une désignation ce week-end. En cas d\'empêchement, appelez Mr Hicham CHITAOUI.'
           : r ? 'Réponse enregistrée. Vous pouvez la changer jusqu\'à la veille.' : 'En attente de votre réponse.';
       function b(v, t, off) { return '<button type="button" data-p="' + esc(p.id) + '" data-v="' + v + '" aria-pressed="' + (r === v) + '"' + (off ? ' disabled' : '') + '>' + (r === v ? '✓ ' : '') + t + '</button>'; }
       return '<section class="carte"><h2 class="dpWE">' + esc(titre(p)) + '</h2><p class="dpEtat">' + etat + '</p>'

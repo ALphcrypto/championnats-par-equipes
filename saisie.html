@@ -1915,7 +1915,7 @@
     if (r.forfait) h += '<p class="erreur">Forfait de ' + esc(r.forfait === 'A' ? r.equipeA : r.equipeB) + '.</p>';
     if (R.acquisPar && !cloturee() && !r.enPause) h += '<p class="ok">Rencontre acquise par ' + esc(R.acquisPar === 'A' ? r.equipeA : r.equipeB) + '. Vous pouvez clôturer la rencontre.</p>';
     if (R.doubleDecisif && !R.vainqueur) h += '<p class="erreur">Égalité : saisissez le double décisif (super tie-break à 10).</p>';
-    if (cloturee() && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez la fédération.</p>';
+    if (cloturee() && !v.estAdmin) h += '<p class="ok">Rencontre clôturée. Pour une correction, appelez Mr Hicham CHITAOUI.</p>';
     return h;
   }
 
@@ -1995,7 +1995,7 @@
         var score = pts(R.pointsA) + '-' + pts(R.pointsB), reste = R.restant && !R.acquisPar ? matchsVisibles(v).filter(function (m) { return !m.vainqueur && !m.particularite; }).map(function (m) { return m.code; }) : [];
         if (act === 'arreter' && R.acquisPar) { message('erreur', 'Victoire déjà acquise à ' + (R.acquisPar === 'A' ? r.equipeA : r.equipeB) + ' : la rencontre n\'est pas rejouée (règles générales, point 11 b). Enregistrez les matchs restants 6-0 6-0, puis clôturez.'); return; }
         var simples = v.matchs.filter(function (m) { return m.type === 'simple' && !m.vainqueur && !m.particularite; }).map(function (m) { return m.code; });
-        var txt = { terminee: (reste.length ? 'Attention : ' + reste.join(', ') + (reste.length > 1 ? ' ne sont pas joués.' : ' n\'est pas joué.') + ' Le résultat final sera ' + score + '.\nSi la rencontre est arrêtée par la météo, ne la clôturez pas' + (v.estAdmin ? ' : utilisez « Arrêt définitif (météo) ».' : ' : appelez la fédération.') + '\n\n' : '') + 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.',
+        var txt = { terminee: (reste.length ? 'Attention : ' + reste.join(', ') + (reste.length > 1 ? ' ne sont pas joués.' : ' n\'est pas joué.') + ' Le résultat final sera ' + score + '.\nSi la rencontre est arrêtée par la météo, ne la clôturez pas' + (v.estAdmin ? ' : utilisez « Arrêt définitif (météo) ».' : ' : appelez Mr Hicham CHITAOUI.') + '\n\n' : '') + 'Clôturer la rencontre ? Le JA ne pourra plus modifier les scores.',
           arreter: 'Arrêt définitif en raison des conditions météorologiques ?\n\n' + (simples.length
             ? simples.join(', ') + (simples.length > 1 ? ' ne sont pas enregistrés' : ' n\'est pas enregistré') + ' : les points sont annulés (' + score + ') et TOUTE la rencontre sera rejouée. Si un simple est terminé, enregistrez-le d\'abord.'
             : 'Les simples sont terminés : le score de ' + score + ' est gardé, seuls les doubles seront joués, sur le terrain adverse (' + terrainAdverse(r) + ').')
