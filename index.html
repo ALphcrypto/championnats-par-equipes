@@ -189,26 +189,6 @@
   .equipeCompo:first-of-type { border-top: 0; }
   .equipeCompo b { color: var(--vert-fonce); }
 
-  .phaseFinale { margin-top: 18px; }
-  .phaseFinale h4 { font-size: 15px; color: var(--vert-fonce); text-transform: uppercase; letter-spacing: .06em; margin: 0 2px 8px; }
-  /* Tableau final (élimination directe) : une colonne par tour, défilement horizontal sur téléphone. */
-  .tf { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
-  .tf-tour { flex: 0 0 196px; display: flex; flex-direction: column; }
-  .tf-nom { font-size: 12px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; margin: 0 2px 6px; }
-  .tf-matchs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
-  .tf-match { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; box-shadow: var(--ombre); overflow: hidden; }
-  .tf-match.bye { opacity: .75; }
-  .tf-quand { font-size: 11px; color: var(--gris); padding: 4px 9px; background: var(--fond); border-bottom: 1px solid var(--ligne); }
-  .tf-eq { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; font-size: 14px; }
-  .tf-eq + .tf-eq { border-top: 1px solid var(--ligne); }
-  .tf-eq .nom { min-width: 0; overflow-wrap: anywhere; }
-  .tf-eq .nom.aDefinir { color: var(--gris); font-style: italic; }
-  .tf-eq .nom small { display: block; font-style: normal; font-size: 11px; color: var(--vert-vif); }
-  .tf-eq.gagne { font-weight: 700; background: var(--vert-clair); }
-  .tf-eq.perd .nom { color: var(--gris); }
-  .tf-eq.exempt .nom { color: var(--gris); }
-  .tf-eq .pts { font-weight: 700; white-space: nowrap; }
-  .tf-champion { flex-basis: 170px; }
   .note { font-size: 13px; color: var(--gris); background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
 
   /* Éléments communs (page de saisie) */
@@ -386,6 +366,68 @@
     .pr-legende .rond { width: 8px; height: 8px; border-radius: 50%; background: var(--vert); display: inline-block; }
     .pr-note { font-size: 8.5pt; color: var(--gris); margin: 4px 0 0; }
   }
+
+  /* Tableau final en arbre : une colonne par tour, tout l'arbre tient dans l'écran, même sur téléphone. */
+  .arbre { --trait: #b9c6be; --ecart: 34px; margin: 0 0 6px; }
+  .ar-g { display: grid; column-gap: var(--ecart); grid-auto-columns: minmax(0, 1fr); }
+  .ar-g.t1 { max-width: 320px; } .ar-g.t2 { max-width: 700px; }
+  .ar-nom { grid-row: 1; font-size: 12px; font-weight: 700; color: var(--gris); text-align: center; padding: 0 0 6px; }
+  .ar-cel { position: relative; display: flex; align-items: center; padding: 6px 0; min-width: 0; }
+  .ar-cel.haut::after, .ar-cel.bas::after { content: ""; position: absolute; left: 100%; width: calc(var(--ecart) / 2); border: 0 solid var(--trait); }
+  .ar-cel.haut::after { top: 50%; bottom: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 7px; }
+  .ar-cel.bas::after { top: 0; bottom: 50%; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 7px; }
+  .ar-cel.suite::before { content: ""; position: absolute; right: 100%; top: calc(50% - 1px); width: calc(var(--ecart) / 2); border-top: 2px solid var(--trait); }
+  .ar-cel.passe::after, .ar-cel.alimente::before { border-color: var(--vert-vif); }
+  .ar-m { display: block; width: 100%; min-width: 0; padding: 0; text-align: left; background: var(--carte); color: var(--texte); border: 1px solid #cfd9d3; border-radius: 9px; overflow: hidden; }
+  button.ar-m { cursor: pointer; }
+  button.ar-m:hover { border-color: var(--vert-vif); }
+  button.ar-m:focus-visible { outline: 2px solid var(--vert-vif); outline-offset: 2px; }
+  button.ar-m[aria-expanded="true"] { border-color: var(--vert); box-shadow: 0 0 0 2px var(--vert); }
+  .ar-m.bye { border-style: dashed; background: transparent; }
+  .ar-m.autre { opacity: .6; }
+  .ar-q { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 9px; font-size: 12px; line-height: 1.3; color: var(--gris); background: var(--fond); }
+  .ar-m.bye .ar-q { background: transparent; }
+  .ar-direct { color: var(--rouge); font-weight: 700; }
+  .ar-eq { display: flex; align-items: center; gap: 7px; min-height: 33px; padding: 5px 9px; font-size: 15px; line-height: 1.2; border-top: 1px solid var(--ligne); }
+  .ar-eq i { flex: none; width: 21px; font-style: normal; font-size: 12px; color: var(--gris); }
+  .ar-e { flex: 1; min-width: 0; font-weight: 600; }
+  .ar-e.attente { color: var(--gris); font-weight: 400; font-size: 13px; }
+  .ar-e small { display: block; font-size: 12px; font-weight: 600; color: var(--vert); }
+  .ar-eq b { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ar-eq.gagne { background: var(--vert-clair); color: var(--vert-fonce); } .ar-eq.gagne .ar-e { font-weight: 800; }
+  .ar-eq.perd .ar-e, .ar-eq.perd b { color: var(--gris); font-weight: 500; }
+  .ar-eq.exempt .ar-e { color: var(--gris); font-weight: 400; }
+  .ar-eq.club { box-shadow: inset 4px 0 0 var(--lime); }
+  .ar-dd, .ar-ja { display: block; padding: 4px 9px; font-size: 12px; line-height: 1.3; color: var(--gris); border-top: 1px solid var(--ligne); }
+  .ar-dd b { white-space: nowrap; }
+  .ar-champion { display: inline-block; margin: 0 0 10px; padding: 8px 14px; border-radius: 9px; background: var(--vert); color: #fff; font-size: 16px; }
+  .ar-d { margin: 10px 0 4px; padding: 10px 12px; background: var(--carte); border: 1px solid var(--vert); border-radius: 10px; }
+  .ar-dt { display: flex; justify-content: space-between; align-items: center; color: var(--vert-fonce); }
+  .ar-dt button { border: 0; background: none; padding: 6px 0; font-size: 13px; font-weight: 650; color: var(--vert); text-decoration: underline; cursor: pointer; }
+  .ar-d .res { border: 0; padding: 4px 0; } .ar-d .res-l small { display: block; font-size: 12px; font-weight: 400; color: var(--gris); }
+  .ar-aide { margin: 0 2px 10px; font-size: 13px; color: var(--gris); }
+  .partie { margin: 4px 2px 8px; font-size: 17px; font-weight: 750; color: var(--vert-fonce); }
+  .partie + .aide { margin-top: -4px; }
+  .phaseFinale { margin: 0 0 22px; }
+  .cv-arbre { padding: 12px 14px 4px; }
+  @media screen and (max-width: 640px) {
+    .arbre { --ecart: 14px; }
+    .ar-nom { font-size: 11px; }
+    .ar-q { padding: 3px 6px; font-size: 11px; } .ar-eq { padding: 4px 6px; gap: 4px; font-size: 13px; min-height: 30px; }
+    .ar-g.t3 .ar-eq { font-size: 12.5px; } .ar-g.t3 .ar-eq i { display: none; }
+    .ar-e.attente, .ar-e small { font-size: 11.5px; }
+    .ar-dd { padding: 3px 6px; font-size: 11px; } .ar-ja { display: none; }
+    .ar-cel { padding: 4px 0; }
+    .cv-arbre { padding: 10px 8px 2px; }
+  }
+  @media print {
+    #impression .arbre { --ecart: 26px; break-inside: avoid; }
+    #impression .ar-detail { display: none; }
+    #impression .ar-cel { padding: 3px 0; }
+    #impression .ar-q, #impression .ar-ja, #impression .ar-dd { font-size: 7.5pt; padding: 2px 6px; }
+    #impression .ar-eq { font-size: 9.5pt; min-height: 0; padding: 3px 6px; } #impression .ar-eq i { font-size: 7.5pt; }
+    #impression .cv-arbre { padding: 6px 9px 2px; }
+  }
 </style>
 
 </head>
@@ -516,6 +558,8 @@
         var we = weekendJoue(r); if (!we) return;
         // Avec son tableau si ce week-end a plusieurs journées, sinon avec la journée la plus fournie.
         var l = ordre.filter(function (j) { return j.we === we && j.n; }).sort(function (a, b) { return (b.ids[r.tableau] ? 1 : 0) - (a.ids[r.tableau] ? 1 : 0) || b.n - a.n; });
+        // Semaine sans journée à elle, et toute la journée de cette rencontre est partie une autre semaine : une seule fois, sous le nom de sa journée.
+        if (!l[0] && !nomsWeekends[we] && rs.every(function (x) { return cleDe(x) !== cleDe(r) || weekendJoue(x); })) return;
         autres[r.id] = l[0] || groupe(we + '|', we, nomsWeekends[we] || semaine(we));
       });
       rs.forEach(function (r) {
@@ -539,16 +583,49 @@
       }).filter(function (j) { return j.rencontres.length; });
     }
 
-    /** Programme : js = journées à afficher. */
-    function html(js) {
+    // Tableaux finaux { G3M: { id, nom, championnat, tf, parId } }, fournis avec les convocations (rien avec un ancien Code.gs : la liste reste seule).
+    var arbres = {};
+    /**
+     * Ajoute à rs les rencontres de l'arbre qui n'ont pas de convocation : pas encore de date (sansDate), ou déjà commencées (jouee).
+     * a = { G3M: { id, nom, championnat, tf, rencontres } }
+     */
+    function avecArbres(rs, a) {
+      arbres = {};
+      var connus = {}, sortie = rs.slice();
+      rs.forEach(function (r) { connus[r.id] = true; });
+      Object.keys(a || {}).forEach(function (id) {
+        var t = a[id], parId = {}; if (!t.tf || !t.tf.tours || !t.tf.tours.length) return;
+        t.rencontres.forEach(function (r) {
+          parId[r.id] = r;
+          if (connus[r.id]) return;
+          var jouee = r.statut === 'en_cours' || r.statut === 'terminee' || !!r.forfait;
+          sortie.push({ id: r.id, championnat: t.championnat, tableau: t.id, nomTableau: t.nom, phase: 'finale', poule: '', journee: r.journee, tour: r.tour || '', we: '', date: jouee ? r.date : '', heure: jouee ? r.heure : '',
+            equipeA: r.equipeA, equipeB: r.equipeB, lieu: jouee ? r.lieu : '', ja: '', jaGrade: '', statut: r.statut, motif: '', arretLe: '', reprise: false, arret: '', score: '', sansDate: !jouee, jouee: jouee });
+        });
+        arbres[id] = { id: t.id, nom: t.nom, tf: t.tf, parId: parId };
+      });
+      return sortie;
+    }
+    function unTour(nom) { return String(nom || '').replace(/^Quarts/, 'Quart').replace(/^Demi-finales/, 'Demi-finale'); }
+    /** Dans l'arbre, mais pas (ou plus) dans la liste des rencontres à jouer. */
+    function horsListe(r) { return !!r.sansDate || !!r.jouee; }
+    function arbreDe(j, t, f) {
+      if (j.titre !== 'Phase finale' || !arbres[t.id]) return '';
+      var marques = null;
+      if (f && (f.club || f.ville)) { marques = {}; t.rencontres.forEach(function (r) { marques[r.id] = true; }); }
+      return '<div class="cv-arbre">' + Arbre.html(arbres[t.id], { convocations: true, club: f && f.club, marques: marques }) + '</div>';
+    }
+
+    /** Programme : js = journées à afficher ; f = filtres (surlignent le club dans les arbres). */
+    function html(js, f) {
       return js.map(function (j) {
         // Une rencontre partie à un autre week-end n'allonge pas les dates de sa journée.
         var propres = j.rencontres.filter(function (r) { return r.we !== j.we || !weekendJoue(r); });
         return '<section class="cv-jour"><h3>' + esc(j.titre) + ' <span>' + esc(j.titre.indexOf('Semaine') === 0 ? '' : periode(propres.length ? propres : j.rencontres)) + '</span></h3>'
           + j.tableaux.map(function (t) {
-            return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4><table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>'
-              + t.rencontres.slice().sort(parDate).map(function (r) {
-                var detail = r.poule ? 'Poule ' + r.poule : r.tour;
+            return '<div class="cv-tab"><h4>' + esc(t.nom) + '</h4>' + arbreDe(j, t, f) + (t.rencontres.every(horsListe) ? '' : '<table class="cv"><tr><th>Date et heure</th><th>Rencontre</th><th>Lieu</th><th>Juge-arbitre</th></tr>')
+              + t.rencontres.filter(function (r) { return !horsListe(r); }).slice().sort(parDate).map(function (r) {
+                var detail = r.poule ? 'Poule ' + r.poule : unTour(r.tour);
                 var mention = j.we && r.we !== j.we ? '<small class="cv-autre">' + esc(mentionJournee(r)) + '</small>' : '';
                 if (r.statut === 'reportee') {
                   // Reportée : le motif à la place de la date ; la date prévue reste indiquée, sans juge-arbitre.
@@ -567,7 +644,7 @@
                 return '<tr><td class="cv-quand">' + esc(jourLong(r.date)) + ' à ' + esc(r.heure) + (arret ? '<small>' + arret + '</small><small>' + esc(suite) + '</small>' : '') + '</td>'
                   + '<td class="cv-renc">' + esc(r.equipeA) + ' - ' + esc(r.equipeB) + (detail ? ' <span>' + esc(detail) + '</span>' : '') + mention + '</td>'
                   + '<td class="cv-lieu">' + esc(r.lieu) + '</td><td class="cv-ja' + (r.ja ? '' : ' tbc') + '">' + esc(ja(r)) + '</td></tr>';
-              }).join('') + '</table></div>';
+              }).join('') + (t.rencontres.every(horsListe) ? '' : '</table>') + '</div>';
           }).join('') + '</section>';
       }).join('');
     }
@@ -581,14 +658,14 @@
     function clubDe(equipe) { return String(equipe).replace(/\s*\([A-Z]\)$/, ''); }
     function gradeDe(r) { return r.nomTableau.replace(/\s*(Dames|Messieurs)\s*$/i, ''); }
     function actif(f) { return !!(f.grade || f.ville || f.club); }
-    function joueDehors(r, f, lieu) { return lieu(r) !== f.club && (clubDe(r.equipeA) === f.club || clubDe(r.equipeB) === f.club); }
+    function joueDehors(r, f, lieu) { return !!lieu(r) && lieu(r) !== f.club && (clubDe(r.equipeA) === f.club || clubDe(r.equipeB) === f.club); }
     function duGrade(rs, f) { return rs.filter(function (r) { return !f.grade || f.grade === 't:' + r.tableau || f.grade === 'g:' + gradeDe(r); }); }
 
     /** Rencontres qui correspondent aux filtres. lieu(r) : où se joue la rencontre (par défaut, le lieu enregistré). */
     function filtrer(rs, f, lieu) {
       lieu = lieu || lieuDe;
       return duGrade(rs, f).filter(function (r) {
-        if (f.club) { var ici = lieu(r) === f.club; return f.sens === 'recoit' ? ici : f.sens === 'part' ? joueDehors(r, f, lieu) : ici || joueDehors(r, f, lieu); }
+        if (f.club) { var ici = lieu(r) === f.club; return f.sens === 'recoit' ? ici : f.sens === 'part' ? joueDehors(r, f, lieu) : ici || clubDe(r.equipeA) === f.club || clubDe(r.equipeB) === f.club; }
         return !f.ville || VILLES[lieu(r)] === f.ville;
       });
     }
@@ -608,7 +685,7 @@
       rs.forEach(function (r) {
         if (!tabs.some(function (t) { return t.id === r.tableau; })) tabs.push({ id: r.tableau, nom: r.nomTableau });
         ajouter(grades, gradeDe(r)); ajouter(villes, VILLES[lieu(r)]);
-        [lieu(r), clubDe(r.equipeA), clubDe(r.equipeB)].forEach(function (c) { if (!f.ville || VILLES[c] === f.ville) ajouter(clubs, c); });
+        [lieu(r), clubDe(r.equipeA), clubDe(r.equipeB)].forEach(function (c) { if (VILLES[c] && (!f.ville || VILLES[c] === f.ville)) ajouter(clubs, c); });
       });
       // Un choix reste dans la liste même si ses rencontres viennent de commencer.
       ajouter(villes, f.ville); ajouter(clubs, f.club);
@@ -617,11 +694,11 @@
       function liste(l, choisi) { return l.sort(function (a, b) { return a.localeCompare(b, 'fr'); }).map(function (x) { return option(x, x, choisi); }).join(''); }
       // « Grade 1 (Dames et Messieurs) » n'est proposé que si les deux tableaux sont là.
       var doubles = grades.filter(function (g) { return f.grade === 'g:' + g || tabs.filter(function (t) { return gradeDe({ nomTableau: t.nom }) === g; }).length > 1; }).sort();
-      var n = filtrer(base, f, lieu).length, sens = '';
+      var lus = filtrer(base, f, lieu), n = lus.filter(function (r) { return !r.sansDate && !r.jouee; }).length, aFixer = lus.filter(function (r) { return r.sansDate; }).length, sens = '';
       var ou = f.club ? (f.sens === 'recoit' ? ' à ' + f.club : ' de ' + f.club + (f.sens === 'part' ? ' à l\'extérieur' : '')) : f.ville ? ' à ' + f.ville : '';
       if (f.club) {
-        var g = duGrade(base, f), compte = { recoit: g.filter(function (r) { return lieu(r) === f.club; }).length, part: g.filter(function (r) { return joueDehors(r, f, lieu); }).length };
-        compte[''] = compte.recoit + compte.part;
+        var g = duGrade(base, f).filter(function (r) { return !r.jouee; }), compte = { recoit: g.filter(function (r) { return lieu(r) === f.club; }).length, part: g.filter(function (r) { return joueDehors(r, f, lieu); }).length };
+        compte[''] = g.filter(function (r) { return lieu(r) === f.club || clubDe(r.equipeA) === f.club || clubDe(r.equipeB) === f.club; }).length;
         sens = '<div class="cvs puces" role="group" aria-label="Rencontres de ' + esc(f.club) + '">' + SENS.map(function (x) {
           var choisi = (f.sens || '') === x[0];
           return '<button type="button" data-f-sens="' + x[0] + '" aria-pressed="' + choisi + '" class="' + (choisi ? 'actif' : '') + '">' + esc(x[1]) + ' <span>' + compte[x[0]] + '</span></button>';
@@ -632,7 +709,7 @@
         + tabs.map(function (t) { return option('t:' + t.id, t.nom, f.grade); }).join('') + '</select></label>'
         + '<label>Ville<select data-f="ville"><option value="">Toutes les villes</option>' + liste(villes, f.ville) + '</select></label>'
         + '<label>Club<select data-f="club"><option value="">Tous les clubs</option>' + liste(clubs, f.club) + '</select></label></div>' + sens
-        + '<div class="cvf-bilan"><b>' + (n ? n + ' rencontre' + (n > 1 ? 's' : '') : 'Aucune rencontre') + esc(ou) + '</b>'
+        + '<div class="cvf-bilan"><b>' + (n || !aFixer ? (n ? n + ' rencontre' + (n > 1 ? 's' : '') : 'Aucune rencontre') : aFixer + ' rencontre' + (aFixer > 1 ? 's' : '') + ' à programmer') + esc(ou) + (n && aFixer ? ', ' + aFixer + ' à programmer' : '') + '</b>'
         + (actif(f) ? '<button type="button" data-f-raz>Effacer les filtres</button>' : '') + '</div>';
     }
 
@@ -665,16 +742,16 @@
       var choix = titres.length < 2 ? '' : '<div class="cvj puces" role="group" aria-label="Journée">' + [''].concat(titres).map(function (t) {
         return '<button type="button" data-j="' + esc(t) + '" aria-pressed="' + (t === f.j) + '" class="' + (t === f.j ? 'actif' : '') + '">' + esc(t || 'Toutes les journées') + '</button>';
       }).join('') + '</div>';
-      bloc.innerHTML = choix + barreFiltres(rs, f, null, base) + (vus.length ? '<div class="puces"><button type="button" class="imprBtn" data-p="tous">🖨 ' + (actif(f) || f.j ? 'Cette sélection (PDF)' : 'Convocations (PDF)') + '</button></div>' + html(choisies)
+      bloc.innerHTML = choix + barreFiltres(rs, f, null, base) + (vus.length ? '<div class="puces"><button type="button" class="imprBtn" data-p="tous">🖨 ' + (actif(f) || f.j ? 'Cette sélection (PDF)' : 'Convocations (PDF)') + '</button></div>' + html(choisies, f)
         : '<p class="vide">Aucune convocation pour ce choix.</p>');
       brancherFiltres(bloc, f, function () { page(bloc, rs, titre, f); });
       Array.prototype.forEach.call(bloc.querySelectorAll('[data-j]'), function (b) {
         b.onclick = function () { f.j = b.getAttribute('data-j'); page(bloc, rs, titre, f); var a = bloc.querySelector('[data-j].actif'); if (a) a.focus({ preventScroll: true }); };
       });
-      var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(choisies, titre, libelleFiltre(rs, f)); };
+      var b = bloc.querySelector('.imprBtn'); if (b) b.onclick = function () { imprimer(choisies, titre, libelleFiltre(rs, f), f); };
     }
 
-    function imprimer(js, titre, filtre) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(js)); }
+    function imprimer(js, titre, filtre, f) { imprimerHtml(titre, 'Convocations' + (filtre ? ' · ' + filtre : ''), html(js, f)); }
 
     // ---- Programme de la semaine par club (administration) --------------------
     /** Se joue à une date et dans un club connus : ni reportée, ni arrêtée sans nouvelle date, ni forfait. */
@@ -719,7 +796,105 @@
     }
     window.addEventListener('afterprint', function () { document.body.classList.remove('impr'); });
 
-    return { page: page, imprimerHtml: imprimerHtml, samediDe: samediDe, joursSemaine: joursSemaine, semainesProgramme: semainesProgramme, programmeClubs: programmeClubs, htmlProgramme: htmlProgramme, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, nommerWeekends: nommerWeekends, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+    return { avecArbres: avecArbres, unTour: unTour, page: page, imprimerHtml: imprimerHtml, samediDe: samediDe, joursSemaine: joursSemaine, semainesProgramme: semainesProgramme, programmeClubs: programmeClubs, htmlProgramme: htmlProgramme, jourLong: jourLong, ja: ja, libelleReport: libelleReport, libelleArret: libelleArret, REPORTS: REPORTS, titreJournee: titreJournee, weekendJoue: weekendJoue, nommerWeekends: nommerWeekends, mentionJournee: mentionJournee, nouveauFiltre: nouveauFiltre, filtrer: filtrer, barreFiltres: barreFiltres, brancherFiltres: brancherFiltres };
+  })();
+</script>
+
+<script>
+  // Tableau final en arbre : même dessin dans Résultats, dans Convocations et dans les PDF.
+  var Arbre = (function () {
+    var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    var JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+    var ouverts = {}, vus = {};
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function jour(iso) { var d = new Date(iso + 'T12:00:00Z'); return JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; }
+    function pts(x) { return String(x).replace('.', ','); }
+    function club(e) { return String(e || '').replace(/\s*\([A-Z]\)$/, ''); }
+        /** « 1er poule A », « Meilleur 2e » ; vide pour le vainqueur d'une rencontre pas encore jouée (la ligne le montre). */
+    function attente(c) { return /^Vainqueur/.test(c.libelle) ? 'À définir' : c.libelle.replace(' de la poule ', ' poule '); }
+    function origine(c) { return /^[A-Z][12]$/.test(c.tirage || '') ? c.tirage : /meilleur/i.test(c.tirage || '') ? '2e' : ''; }
+    function joue(m, r) { return !!(m.forfait || m.termine || r.statut === 'en_cours' || r.arret === 'doubles'); }
+    function score(m, r, cote) {
+      if (!joue(m, r)) return '';
+      if (m.forfait) return m.forfait === cote ? 'Forfait' : '';
+      return pts(cote === 'A' ? m.pointsA : m.pointsB);
+    }
+    function dd(r) { return (r.matchs || []).filter(function (x) { return x.code === 'DD' && x.vainqueur; })[0]; }
+
+    /**
+     * d = { id, nom, tf: tableau final, parId: { id: rencontre } }
+     * o = { convocations: bool (affiche le juge-arbitre), club: 'COC' (équipes surlignées), marques: { id: true } ou null (les autres sont estompées) }
+     */
+    function html(d, o) {
+      o = o || {};
+      var tours = d.tf && d.tf.tours; if (!tours || !tours.length) return '';
+      var n = tours[0].matchs.length, cle = (o.convocations ? 'c-' : 'r-') + d.id;
+      vus[cle] = d;
+      var h = tours.map(function (t, i) { return '<div class="ar-nom" style="grid-column:' + (i + 1) + '">' + esc(t.nom) + '</div>'; }).join('');
+      tours.forEach(function (t, i) {
+        var pas = Math.pow(2, i);
+        t.matchs.forEach(function (m, k) {
+          var r = d.parId[m.id] || {}, fini = !!m.vainqueur, avant = i && [2 * k, 2 * k + 1].some(function (x) { return tours[i - 1].matchs[x].vainqueur; });
+          function eq(c, cote) {
+            var g = m.vainqueur === cote && !m.bye, p = fini && !g && !m.bye, o2 = origine(c);
+            return '<span class="ar-eq' + (g ? ' gagne' : p ? ' perd' : '') + (c.bye ? ' exempt' : '') + (o.club && club(c.equipe) === o.club ? ' club' : '') + '">'
+              + (o2 && !i ? '<i>' + esc(o2) + '</i>' : '')
+              + (c.bye ? '<span class="ar-e">Exempt</span>' : c.equipe ? '<span class="ar-e">' + esc(c.equipe) + '</span>'
+                : '<span class="ar-e attente">' + esc(attente(c)) + (c.provisoire ? '<small>' + (/ ou /.test(c.provisoire) ? '' : 'à ce jour : ') + esc(c.provisoire) + '</small>' : '') + '</span>')
+              + '<b>' + score(m, r, cote) + '</b></span>';
+          }
+          var quand = m.bye ? '<span>Qualifié d\'office</span>'
+            : (r.statut === 'en_cours' ? '<span class="ar-direct">En cours</span>' : r.statut === 'reportee' || (r.statut === 'arretee' && !r.reprise) ? '<span class="ar-direct">' + (r.statut === 'reportee' ? 'Reportée' : 'Arrêtée') + '</span>'
+              : '<span>' + (r.date ? esc(jour(r.date)) + (r.heure && !fini ? ' ' + esc(r.heure) : '') : 'Date à fixer') + '</span>') + (r.lieu ? '<span>' + esc(r.lieu) + '</span>' : '');
+          var ja = o.convocations && !m.bye && r.date && !joue(m, r) ? '<span class="ar-ja">JA ' + esc(Convo.ja(r)) + '</span>' : '';
+          var d2 = dd(r);
+          h += '<div class="ar-cel' + (i ? ' suite' : '') + (avant ? ' alimente' : '') + (i < tours.length - 1 ? (k % 2 ? ' bas' : ' haut') : '') + (fini ? ' passe' : '')
+            + '" style="grid-column:' + (i + 1) + ';grid-row:' + (2 + k * pas) + '/span ' + pas + '">'
+            + '<' + (m.bye ? 'div' : 'button type="button"') + ' class="ar-m' + (m.bye ? ' bye' : '') + (o.marques && !o.marques[m.id] ? ' autre' : '') + '" data-ar="' + esc(cle) + '" data-m="' + esc(m.id) + '"'
+            + (m.bye ? '' : ' aria-expanded="' + (ouverts[cle] === m.id) + '"') + '>'
+            + '<span class="ar-q">' + quand + '</span>' + eq(m.a, 'A') + eq(m.b, 'B')
+            + (d2 ? '<span class="ar-dd">Double décisif <b>' + esc(d2.score) + '</b></span>' : '') + ja + '</' + (m.bye ? 'div' : 'button') + '></div>';
+        });
+      });
+      return '<div class="arbre">' + (d.tf.champion ? '<div class="ar-champion">🏆 Vainqueur : <b>' + esc(d.tf.champion) + '</b></div>' : '')
+        + '<div class="ar-g t' + tours.length + '" style="grid-template-rows:auto repeat(' + n + ',1fr)">' + h + '</div>'
+        + '<div class="ar-detail" data-ard="' + esc(cle) + '">' + (ouverts[cle] ? detail(d, ouverts[cle]) : '') + '</div></div>';
+    }
+
+    /** Sous l'arbre : la rencontre touchée, avec ses matchs. */
+    function detail(d, id) {
+      var m, nom = '';
+      d.tf.tours.forEach(function (t) { t.matchs.forEach(function (x, k) { if (x.id === id) { m = x; nom = Convo.unTour(t.nom) + (t.matchs.length > 1 ? ' ' + (k + 1) : ''); } }); });
+      if (!m) return '';
+      var r = d.parId[id] || {}, j = joue(m, r);
+      function eq(c, cote) {
+        return '<span class="res-' + cote.toLowerCase() + (m.vainqueur === cote ? ' gagne' : m.vainqueur ? ' perd' : '') + '">' + esc(c.equipe || c.libelle)
+          + (c.equipe && !/^Vainqueur/.test(c.tirage || '') ? '<small>' + esc(c.libelle) + '</small>' : '') + '</span>';
+      }
+      var s = !j ? '–' : m.forfait ? (m.forfait === 'B' ? 'W.O. – 0' : '0 – W.O.') : pts(m.pointsA) + ' – ' + pts(m.pointsB);
+      var infos = [r.statut === 'reportee' ? esc(Convo.libelleReport(r)) : r.statut === 'arretee' && !r.reprise ? esc(Convo.libelleArret(r)) : r.date ? esc(Convo.jourLong(r.date)) + (r.heure ? ' à ' + esc(r.heure) : '') : 'Date à fixer', r.lieu ? 'Lieu : ' + esc(r.lieu) : '', r.date ? 'JA : ' + esc(Convo.ja(r)) : ''].filter(String);
+      var ms = m.forfait ? [] : (r.matchs || []).filter(function (x) { return x.vainqueur || x.particularite; });
+      return '<div class="ar-d"><div class="ar-dt"><b>' + esc(nom) + '</b><button type="button" data-arf aria-label="Fermer le détail">Fermer</button></div>'
+        + '<div class="res"><div class="res-l">' + eq(m.a, 'A') + '<span class="res-s ' + (j ? esc(r.statut) : 'attente') + '">' + s + '</span>' + eq(m.b, 'B') + '</div>'
+        + '<div class="res-i">' + infos.join(' · ') + '</div>'
+        + (ms.length ? '<div class="res-m">' + ms.map(function (x) {
+          function c(cote, noms) { return '<span class="' + (x.vainqueur === cote ? 'gagne' : 'perd') + '">' + esc(noms).split(' / ').map(function (y) { return '<em>' + y + '</em>'; }).join('') + '</span>'; }
+          return '<div class="res-mt"><i>' + esc(x.code) + '</i>' + c('A', x.joueursA || r.equipeA) + '<b>' + esc(x.score || x.particularite) + '</b>' + c('B', x.joueursB || r.equipeB) + '</div>';
+        }).join('') + '</div>' : '') + '</div></div>';
+    }
+
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button.ar-m'), f = e.target.closest && e.target.closest('[data-arf]');
+      if (!b && !f) return;
+      var bloc = (b || f).closest('.arbre'), z = bloc.querySelector('.ar-detail'), cle = z.getAttribute('data-ard');
+      var avant = ouverts[cle];
+      ouverts[cle] = b && avant !== b.getAttribute('data-m') ? b.getAttribute('data-m') : null;
+      z.innerHTML = ouverts[cle] ? detail(vus[cle], ouverts[cle]) : '';
+      Array.prototype.forEach.call(bloc.querySelectorAll('button.ar-m'), function (x) { x.setAttribute('aria-expanded', x.getAttribute('data-m') === ouverts[cle]); });
+      if (ouverts[cle]) z.firstChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      else { var r = bloc.querySelector('[data-m="' + avant + '"]'); if (r) r.focus({ preventScroll: true }); }
+    });
+    return { html: html };
   })();
 </script>
 
@@ -828,9 +1003,9 @@
     google.script.run.withSuccessHandler(function (s) {
       if (etat.vue !== 'convocations') return;
       var d = JSON.parse(s);
-      var rs = d.rencontres.filter(function (r) { return r.championnat === etat.champ; });
+      var rs = Convo.avecArbres(d.rencontres, d.arbres).filter(function (r) { return r.championnat === etat.champ; });
       var c = CHAMPIONNATS.filter(function (x) { return x.id === etat.champ; })[0] || {};
-      var empreinte = etat.champ + JSON.stringify(rs), maj = document.getElementById('cvMaj');
+      var empreinte = etat.champ + JSON.stringify(rs) + JSON.stringify(d.arbres || ''), maj = document.getElementById('cvMaj');
       // Rien de nouveau : on ne change que l'heure, pour ne pas fermer un filtre en cours de choix.
       if (maj && empreinte === etat.convoVue) { maj.textContent = 'Mis à jour à ' + d.maj; return; }
       etat.convoVue = empreinte;
@@ -893,34 +1068,16 @@
       }).join('') + '</div></details>';
   }
 
-  // Phase finale : tableau à élimination directe, comme dans le tirage au sort.
-  // Tant que les poules ne sont pas finies, chaque place montre son libellé (« 1er poule A ») et l'équipe qualifiée à ce jour.
+  /** Tableau final en arbre (voir Arbre) : d = données d'un tableau. */
+  function donneesArbre(d) {
+    var parId = {}; d.rencontres.forEach(function (r) { parId[r.id] = r; });
+    return { id: d.tableau.id, nom: d.tableau.nom, tf: d.tableauFinal, parId: parId };
+  }
   function tableauFinal(d) {
-    var tf = d.tableauFinal;
-    if (!tf || !tf.tours || !tf.tours.length) return '';
-    var parId = {};
-    d.rencontres.forEach(function (r) { parId[r.id] = r; });
-    function cote(c, gagne, perd, score) {
-      var nom = c.equipe ? '<span class="nom">' + esc(c.equipe) + '</span>'
-        : '<span class="nom aDefinir">' + esc(c.libelle) + (c.provisoire ? '<small>à ce jour : ' + esc(c.provisoire) + '</small>' : '') + '</span>';
-      return '<div class="tf-eq' + (gagne ? ' gagne' : perd ? ' perd' : '') + (c.bye ? ' exempt' : '') + '">' + nom + '<span class="pts">' + (score || '') + '</span></div>';
-    }
-    var colonnes = tf.tours.map(function (t) {
-      return '<div class="tf-tour"><div class="tf-nom">' + esc(t.nom) + '</div><div class="tf-matchs">' + t.matchs.map(function (m) {
-        var r = parId[m.id] || {};
-        var joue = m.pointsA !== undefined && (m.termine || r.statut === 'en_cours' || r.arret === 'doubles' || m.forfait);
-        var sA = !joue ? '' : m.forfait ? (m.forfait === 'B' ? 'W.O.' : '') : pts(m.pointsA);
-        var sB = !joue ? '' : m.forfait ? (m.forfait === 'A' ? 'W.O.' : '') : pts(m.pointsB);
-        var gA = m.vainqueur === 'A' && !m.bye, gB = m.vainqueur === 'B' && !m.bye;
-        var quand = m.bye ? 'Qualifié d\'office' : (r.statut === 'arretee' ? (r.reprise ? 'Arrêtée, nouvelle date : ' : 'Arrêtée · ') : '') + ([r.date ? jour(r.date) : '', heure(r.heure), r.lieu ? esc(r.lieu) : ''].filter(String).join(' · ') || 'Date à fixer');
-        return '<div class="tf-match' + (m.bye ? ' bye' : '') + '"><div class="tf-quand">' + quand + '</div>'
-          + cote(m.a, gA, gB, sA) + cote(m.b, gB, gA, sB) + '</div>';
-      }).join('') + '</div></div>';
-    }).join('');
-    var champion = '<div class="tf-tour tf-champion"><div class="tf-nom">Vainqueur</div><div class="tf-matchs"><div class="tf-match"><div class="tf-eq' + (tf.champion ? ' gagne' : '') + '">'
-      + (tf.champion ? '<span class="nom">🏆 ' + esc(tf.champion) + '</span>' : '<span class="nom aDefinir">À définir</span>') + '</div></div></div></div>';
-    var note = d.poulesTerminees ? '' : '<p class="discret">Les équipes seront connues à la fin de la phase de poules. En petit : les équipes qualifiées à ce jour.</p>';
-    return '<div class="phaseFinale"><h4>Phase finale</h4>' + note + '<div class="tf">' + colonnes + champion + '</div></div>';
+    var arbre = Arbre.html(donneesArbre(d)); if (!arbre) return '';
+    var reste = d.rencontres.filter(function (r) { return r.phase === 'poule' && !r.resultat.termine; }).length;
+    return '<section class="phaseFinale"><h4 class="partie">Phase finale</h4><p class="ar-aide">Touchez une rencontre pour voir le détail.'
+      + (reste ? ' Encore ' + reste + ' rencontre' + (reste > 1 ? 's' : '') + ' de poule à jouer.' : '') + '</p>' + arbre + '</section>';
   }
 
   function tableClassement(lignes, qualifies) {
@@ -975,7 +1132,11 @@
     var aQualif = false;
     var etats = d.tableau.poules.map(function (p) { return pouleOuverte(d, p); });
     var toutes = etats.every(Boolean);
-    html += '<div class="aide"><span>Touchez une poule pour voir ses résultats.</span><button type="button" id="toutOuvrir" data-o="' + (toutes ? '' : '1') + '">' + (toutes ? 'Tout fermer' : 'Tout ouvrir') + '</button></div>';
+    // L'arbre passe en premier dès que la phase de poules est (presque) finie, sauf si le visiteur a choisi une journée.
+    var poules = d.rencontres.filter(function (r) { return r.phase === 'poule'; });
+    var arbreEnHaut = !etat.we && poules.filter(function (r) { return r.resultat.termine; }).length >= poules.length * 0.9;
+    if (arbreEnHaut) html += tableauFinal(d);
+    html += '<h4 class="partie">Phase de poules</h4><div class="aide"><span>Touchez une poule pour voir ses résultats.</span><button type="button" id="toutOuvrir" data-o="' + (toutes ? '' : '1') + '">' + (toutes ? 'Tout fermer' : 'Tout ouvrir') + '</button></div>';
     html += '<div class="poules">' + d.tableau.poules.map(function (p, i) {
       var toutesR = d.rencontres.filter(function (r) { return r.phase === 'poule' && r.poule === p.id; });
       var rs = toutesR.filter(function (r) { return !etat.we || r.we === etat.we; });
@@ -998,7 +1159,7 @@
         + compositions(p.equipes, d.joueurs || {}) + '</div></div></section>';
     }).join('') + '</div>';
     if (aQualif) html += '<p class="legende"><span class="rond"></span>En vert : équipes qualifiées pour la phase finale à ce jour</p>';
-    html += tableauFinal(d);
+    if (!arbreEnHaut) html += tableauFinal(d);
     // Seule la règle de qualification est affichée au public (pas les remarques internes du calcul).
     var notes = [d.tableau.qualifTexte].filter(Boolean);
     if (notes.length) html += '<div class="note">' + notes.map(esc).join('<br>') + '</div>';
@@ -1095,7 +1256,9 @@
       }).join('');
       // Phase finale : les rencontres de la journée choisie (ou toutes, une fois les poules terminées).
       var fin = d.rencontres.filter(function (r) { return r.phase === 'finale' && (etat.we ? r.we === etat.we : d.poulesTerminees); });
-      if (fin.length) s += '<div class="pr-poule"><h3>Phase finale</h3><table class="pr-rencs">' + fin.map(function (r) {
+      if (fin.length && !etat.we) s = s.replace('</h2>', '</h2><div class="pr-poule"><h3>Phase finale</h3>' + Arbre.html(donneesArbre(d)) + '</div>');
+      fin = fin.filter(function (r) { return r.resultat.termine || r.statut === 'en_cours' || r.date; });
+      if (fin.length) s += '<div class="pr-poule"><h3>Rencontres de la phase finale</h3><table class="pr-rencs">' + fin.map(function (r) {
         return '<tr class="pr-tour"><td colspan="5">' + esc(r.tour || '') + '</td></tr>' + lignesRencontre(r);
       }).join('') + '</table></div>';
       if (aQualif) s += '<p class="pr-legende"><span class="rond"></span>En vert : équipes qualifiées pour la phase finale à ce jour</p>';
